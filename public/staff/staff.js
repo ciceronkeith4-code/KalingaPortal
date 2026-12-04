@@ -75,6 +75,103 @@ function makeStatusBadge(kind, text) {
   return badge;
 }
 
+// Simple pop-up with a quick summary of one patient (staff)
+function openPatientSummary(patientId) {
+  const patient = PatientStore.getById(patientId);
+  if (!patient) return;
+  const d = patient.details || {};
+  const ec = d.emergencyContact || {};
+  const title = patient.name || patient.username;
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'patient-summary';
+  dialog.setAttribute('aria-label', `Summary for ${title}`);
+
+  // Header: initials, name, age and sex
+  const head = document.createElement('div');
+  head.className = 'patient-summary-head';
+  const avatar = document.createElement('span');
+  avatar.className = 'patient-avatar patient-avatar--large';
+  avatar.setAttribute('aria-hidden', 'true');
+  avatar.textContent = getInitials(patient);
+  const headText = document.createElement('div');
+  const nameEl = document.createElement('h3');
+  nameEl.className = 'patient-summary-name';
+  nameEl.textContent = title;
+  const subEl = document.createElement('p');
+  subEl.className = 'patient-cell-sub';
+  subEl.textContent = patientAgeSex(patient);
+  headText.append(nameEl, subEl);
+  head.append(avatar, headText);
+  dialog.appendChild(head);
+
+  // Rows of simple information
+  const rows = document.createElement('dl');
+  rows.className = 'patient-summary-rows';
+  const addRow = (label, value, extraClass) => {
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value || 'Not recorded';
+    if (extraClass) dd.className = extraClass;
+    rows.append(dt, dd);
+  };
+  addRow('Can log in', patient.archived ? 'No (deactivated)' : 'Yes');
+  addRow('Last login', formatLastLogin(patient.lastLogin));
+  addRow('Address', patient.address);
+  addRow('Contact number', d.contactNumber);
+  const allergies = (d.allergies || []).join(', ');
+  addRow('Allergies', allergies ? `⚠ ${allergies}` : 'None recorded', allergies ? 'patient-summary-alert' : '');
+  const ecText = ec.name ? `${ec.name}${ec.contactNumber ? ' · ' + ec.contactNumber : ''}` : '';
+  addRow('Emergency contact', ecText);
+  dialog.appendChild(rows);
+
+  // Buttons
+  const actions = document.createElement('div');
+  actions.className = 'patient-summary-actions';
+
+  const editBtn = document.createElement('button');
+  editBtn.type = 'button';
+  editBtn.className = 'rx-btn';
+  editBtn.textContent = 'Edit details';
+  editBtn.addEventListener('click', () => showToast('The Edit details form is coming in the next step.'));
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.className = 'rx-btn' + (patient.archived ? '' : ' patient-summary-danger');
+  toggleBtn.textContent = patient.archived ? 'Activate' : 'Deactivate';
+  toggleBtn.addEventListener('click', async () => {
+    const willDeactivate = !patient.archived;
+    dialog.close(); // close first, so the confirm box can be clicked
+    const ok = await confirmDialog({
+      title: willDeactivate ? 'Deactivate account?' : 'Activate account?',
+      message: willDeactivate
+        ? `${title} will not be able to log in until the account is activated again. Their records are kept.`
+        : `${title} will be able to log in again.`,
+      confirmLabel: willDeactivate ? 'Yes, deactivate' : 'Yes, activate',
+      danger: willDeactivate
+    });
+    if (!ok) return;
+    PatientStore.setArchived(patient.id, willDeactivate);
+    renderPatientsTable(document.getElementById('patients-table-search')?.value.trim() || '');
+    renderDashboardStats();
+    showToast(willDeactivate ? 'Account deactivated.' : 'Account activated.');
+  });
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'rx-btn';
+  closeBtn.textContent = 'Close';
+  closeBtn.addEventListener('click', () => dialog.close());
+
+  actions.append(editBtn, toggleBtn, closeBtn);
+  dialog.appendChild(actions);
+
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+
 function renderPatientsTable(searchQuery = '') {
   const tbody = document.getElementById('patients-table-body');
   const emptyEl = document.getElementById('patients-empty');
@@ -131,7 +228,7 @@ function renderPatientsTable(searchQuery = '') {
     tr.className = 'patient-row-clickable';
     tr.tabIndex = 0; // reachable with the keyboard
     tr.title = 'Click to see a quick summary';
-    const open = () => showPatientDetailsModal(patient); // replaced by the new pop-up in the next step
+    const open = () => openPatientSummary(patient.id);
     tr.addEventListener('click', open);
     tr.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
