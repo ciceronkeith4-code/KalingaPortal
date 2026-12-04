@@ -1633,12 +1633,19 @@ body {
 }
 
 /* ---------- Staff Dashboard Tables Column Specifications ---------- */
-/* Staff Patients: Name: 54% (Left), Status: 22% (Center), Actions: 24% (Center) */
+/* /* Staff Patients: Name 50% (Left), Last login 28% (Center), Status 22% (Center) */
 .data-table--staff-patients col.col-name,
 .data-table--staff-patients th.col-name,
 .data-table--staff-patients td.col-name {
-  width: 54%;
+  width: 50%;
   text-align: left;
+}
+
+.data-table--staff-patients col.col-last-login,
+.data-table--staff-patients th.col-last-login,
+.data-table--staff-patients td.col-last-login {
+  width: 28%;
+  text-align: center;
 }
 
 .data-table--staff-patients col.col-status,
@@ -1646,14 +1653,7 @@ body {
 .data-table--staff-patients td.col-status {
   width: 22%;
   text-align: center;
-}
-
-.data-table--staff-patients col.col-actions,
-.data-table--staff-patients th.col-actions,
-.data-table--staff-patients td.col-actions {
-  width: 24%;
-  text-align: center;
-}
+} 
 
 /* Staff Prescriptions: Patient 24% (Left), Date given 16% (Center), Doctor 22% (Left), Medicines 38% (Left) */
 .data-table--prescriptions col.col-patient,
@@ -5401,4 +5401,253 @@ html.privacy-gate-pending .app {
   .tour-progress-fill {
     transition: none;
   }
+}
+
+/* ===== Staff Patients tab ===== */
+.patients-tab-hint {
+  margin: 8px 0 4px;
+  font-size: 0.95rem;
+  color: var(--color-text-secondary);
+}
+
+/* Name cell: initials + name + age/sex */
+.patient-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.patient-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--navy-subtle);
+  color: var(--navy-primary);
+  font-weight: 700;
+}
+
+.patient-avatar--large {
+  width: 60px;
+  height: 60px;
+  font-size: 1.3rem;
+}
+
+.patient-cell-name {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.patient-cell-sub {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+/* Status badges: color + dot + word */
+.patient-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.patient-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.patient-status--active {
+  background: #E6F4EA;
+  color: #1E6B34;
+}
+
+.patient-status--inactive {
+  background: #FFF4E0;
+  color: #8A5300;
+}
+
+.patient-status--deactivated {
+  background: #FDECEC;
+  color: var(--red-dark);
+}
+
+/* Pop-up */
+.patient-summary {
+  width: min(92vw, 440px);
+  border: none;
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+
+.patient-summary::backdrop {
+  background: rgba(10, 17, 56, 0.6);
+}
+
+.patient-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.patient-summary-name {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--color-text-primary);
+}
+
+/* Label on the left, value on the right */
+.patient-summary-rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+
+.patient-summary-rows dt,
+.patient-summary-rows dd {
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: 1rem;
+}
+
+.patient-summary-rows dt {
+  padding-right: 16px;
+  color: var(--color-text-secondary);
+}
+
+.patient-summary-rows dd {
+  text-align: right;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.patient-summary-alert {
+  color: var(--red-dark) !important;
+}
+
+.patient-summary-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.patient-summary-danger {
+  color: var(--red-dark);
+  border-color: var(--red-dark);
+}
+
+
+/* ===== Staff Edit details form ===== */
+.patient-edit {
+  width: min(94vw, 640px);
+  max-height: 90vh;            /* long form scrolls inside the pop-up */
+  overflow-y: auto;
+}
+
+.patient-edit-form fieldset {
+  margin: 16px 0 0;
+  padding: 14px 16px 16px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.patient-edit-form legend {
+  padding: 0 8px;
+  font-weight: 700;
+  color: var(--navy-primary);
+}
+
+/* 1 column on phones, 2 on wider screens */
+.patient-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px 16px;
+}
+
+@media (min-width: 560px) {
+  .patient-edit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .patient-edit-grid .full {
+    grid-column: 1 / -1;
+  }
+}
+
+.patient-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.patient-edit-form input[type="text"],
+.patient-edit-form input[type="tel"],
+.patient-edit-form input[type="date"],
+.patient-edit-form input[type="number"],
+.patient-edit-form select {
+  min-height: 46px;            /* easy to tap */
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 400;
+  border: 1.5px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.patient-edit-form input:focus-visible,
+.patient-edit-form select:focus-visible {
+  outline: 3px solid var(--navy-light);
+  outline-offset: 1px;
+}
+
+.patient-edit-form input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Checkbox sits next to its text, not above it */
+.patient-edit-form label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+}
+
+.patient-edit-form label.check input {
+  width: 22px;
+  height: 22px;
+}
+
+.patient-edit-form .hint {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.patient-edit-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: sticky;            /* Save and Cancel stay visible while scrolling */
+  bottom: -20px;
+  padding: 12px 0 4px;
+  background: var(--color-surface);
 }

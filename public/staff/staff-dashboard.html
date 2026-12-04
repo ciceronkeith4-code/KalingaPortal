@@ -290,12 +290,14 @@
     <section class="view" id="view-patients" hidden>
       <div class="section-card">
         <h2>Patients</h2>
-        <p class="section-sub">Archive or restore resident access. Profile details are managed by admin.</p>
+        <p class="section-sub">View residents, update their details, and activate or deactivate accounts.</p>
 
         <div class="view-tabs" id="patients-view-tabs" role="tablist">
           <button type="button" class="view-tab-btn active" data-tab="active" role="tab" aria-selected="true">Active <span class="view-tab-count" id="patients-tab-count-active">0</span></button>
-          <button type="button" class="view-tab-btn" data-tab="archived" role="tab" aria-selected="false">Archived <span class="view-tab-count" id="patients-tab-count-archived">0</span></button>
+          <button type="button" class="view-tab-btn" data-tab="inactive" role="tab" aria-selected="false">Inactive <span class="view-tab-count" id="patients-tab-count-inactive">0</span></button>
+          <button type="button" class="view-tab-btn" data-tab="archived" role="tab" aria-selected="false">Deactivated <span class="view-tab-count" id="patients-tab-count-archived">0</span></button>
         </div>
+        <p class="patients-tab-hint" id="patients-tab-hint"></p>
 
         <div class="table-toolbar">
           <div class="table-search-box">
@@ -312,15 +314,15 @@
         <div class="table-container">
           <table class="data-table data-table--staff-patients">
             <colgroup>
-              <col class="col-name" style="width: 54%;">
+              <col class="col-name" style="width: 50%;">
+              <col class="col-last-login" style="width: 28%;">
               <col class="col-status" style="width: 22%;">
-              <col class="col-actions" style="width: 24%;">
             </colgroup>
             <thead>
               <tr>
                 <th class="col-name">Name</th>
+                <th class="col-last-login">Last login</th>
                 <th class="col-status">Status</th>
-                <th class="col-actions">Actions</th>
               </tr>
             </thead>
             <tbody id="patients-table-body"></tbody>

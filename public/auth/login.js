@@ -129,6 +129,7 @@ if (loginForm && usernameInput && passwordInput) {
       return;
     }
 
+    PatientStore.recordLogin(patient.id);
     setSession(username, 'resident', patient.name || username, patient.id);
     window.location.href = dashboardUrlForRole('resident');
   });

@@ -81,6 +81,15 @@ const PatientStore = {
     return loadPatients().find((p) => p.username === username) || null;
   },
 
+    // Saves the date and time a resident logs in (used for Active / Inactive)
+  recordLogin(id) {
+    const patients = loadPatients();
+    const patient = patients.find((p) => p.id === id);
+    if (!patient) return;
+    patient.lastLogin = new Date().toISOString();
+    savePatients(patients);
+  },
+  
   // Staff/Admin only: personal, medical and emergency details shown on My Details.
   // details = { birthdate, sex, civilStatus, contactNumber, bloodType, heightCm, weightKg,
   //             allergies: [], conditions: [], maintenanceMeds: [],
@@ -90,7 +99,9 @@ const PatientStore = {
     const patients = loadPatients();
     const patient = patients.find((p) => p.id === id);
     if (!patient) return { ok: false, error: 'Patient not found.' };
-    patient.details = { ...(patient.details || {}), ...details };
+    const { address, ...rest } = details;
+    if (address !== undefined) patient.address = address;
+    patient.details = { ...(patient.details || {}), ...rest };
     savePatients(patients);
     return { ok: true };
   },
