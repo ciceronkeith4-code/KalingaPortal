@@ -75,6 +75,139 @@ function makeStatusBadge(kind, text) {
   return badge;
 }
 
+// "Penicillin, Shrimp" -> ["Penicillin", "Shrimp"]
+function splitList(text) {
+  return text.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+// Staff form to edit a resident's My Details (residents can only view)
+function openPatientEditForm(patientId) {
+  const patient = PatientStore.getById(patientId);
+  if (!patient) return;
+  const d = patient.details || {};
+  const ec = d.emergencyContact || {};
+  const title = patient.name || patient.username;
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'patient-summary patient-edit';
+  dialog.setAttribute('aria-label', `Edit details for ${title}`);
+  dialog.innerHTML = `
+    <form class="patient-edit-form">
+      <h3 class="patient-summary-name">Edit details</h3>
+      <p class="patient-cell-sub patient-edit-for"></p>
+
+      <fieldset>
+        <legend>Personal information</legend>
+        <div class="patient-edit-grid">
+          <label>Birthdate<input type="date" name="birthdate"></label>
+          <label>Sex<select name="sex"><option value="">Select</option><option>Female</option><option>Male</option></select></label>
+          <label>Civil status<select name="civilStatus"><option value="">Select</option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option></select></label>
+          <label>Contact number<input type="tel" name="contactNumber" placeholder="e.g. 0917 123 4567"></label>
+          <label class="full">Home address<input type="text" name="address"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Medical information</legend>
+        <div class="patient-edit-grid">
+          <label>Blood type<select name="bloodType"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+          <label>Height (cm)<input type="number" name="heightCm" min="30" max="250"></label>
+          <label>Weight (kg)<input type="number" name="weightKg" min="1" max="300" step="0.1"></label>
+          <label class="full">Allergies <span class="hint">(separate with commas)</span><input type="text" name="allergies" placeholder="e.g. Penicillin, Shrimp"></label>
+          <label class="full">Existing conditions <span class="hint">(separate with commas)</span><input type="text" name="conditions"></label>
+          <label class="full">Maintenance medicines <span class="hint">(separate with commas)</span><input type="text" name="maintenanceMeds"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Emergency contact</legend>
+        <div class="patient-edit-grid">
+          <label>Name<input type="text" name="ecName"></label>
+          <label>Relationship<input type="text" name="ecRelationship" placeholder="e.g. Husband"></label>
+          <label>Contact number<input type="tel" name="ecContactNumber"></label>
+          <label class="check full"><input type="checkbox" name="ecSame"> Same as resident's address</label>
+          <label class="full">Address<input type="text" name="ecAddress"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Photo</legend>
+        <input type="file" disabled aria-describedby="photo-note">
+        <p class="hint" id="photo-note">Photo upload will be available once the system's server (backend) is ready.</p>
+      </fieldset>
+
+      <div class="patient-summary-actions patient-edit-actions">
+        <button type="submit" class="rx-btn">Save changes</button>
+        <button type="button" class="rx-btn" data-cancel>Cancel</button>
+      </div>
+    </form>`;
+
+  const form = dialog.querySelector('form');
+  const f = form.elements;
+  dialog.querySelector('.patient-edit-for').textContent = title;
+
+  // Fill in what's already saved (using .value keeps it safe from injected HTML)
+  const now = new Date();
+  f.birthdate.max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  f.birthdate.value = d.birthdate || '';
+  f.sex.value = d.sex || '';
+  f.civilStatus.value = d.civilStatus || '';
+  f.contactNumber.value = d.contactNumber || '';
+  f.address.value = patient.address || '';
+  f.bloodType.value = d.bloodType || '';
+  f.heightCm.value = d.heightCm || '';
+  f.weightKg.value = d.weightKg || '';
+  f.allergies.value = (d.allergies || []).join(', ');
+  f.conditions.value = (d.conditions || []).join(', ');
+  f.maintenanceMeds.value = (d.maintenanceMeds || []).join(', ');
+  f.ecName.value = ec.name || '';
+  f.ecRelationship.value = ec.relationship || '';
+  f.ecContactNumber.value = ec.contactNumber || '';
+  f.ecSame.checked = !!ec.sameAsResident;
+  f.ecAddress.value = ec.address || '';
+
+  // Grey out the emergency address when "Same as resident's address" is ticked
+  const syncEcAddress = () => { f.ecAddress.disabled = f.ecSame.checked; };
+  f.ecSame.addEventListener('change', syncEcAddress);
+  syncEcAddress();
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const result = PatientStore.updateDetails(patient.id, {
+      birthdate: f.birthdate.value,
+      sex: f.sex.value,
+      civilStatus: f.civilStatus.value,
+      contactNumber: f.contactNumber.value.trim(),
+      address: f.address.value.trim(),
+      bloodType: f.bloodType.value,
+      heightCm: f.heightCm.value ? Number(f.heightCm.value) : null,
+      weightKg: f.weightKg.value ? Number(f.weightKg.value) : null,
+      allergies: splitList(f.allergies.value),
+      conditions: splitList(f.conditions.value),
+      maintenanceMeds: splitList(f.maintenanceMeds.value),
+      emergencyContact: {
+        name: f.ecName.value.trim(),
+        relationship: f.ecRelationship.value.trim(),
+        contactNumber: f.ecContactNumber.value.trim(),
+        sameAsResident: f.ecSame.checked,
+        address: f.ecSame.checked ? '' : f.ecAddress.value.trim()
+      }
+    });
+    if (!result.ok) {
+      showToast(result.error);
+      return;
+    }
+    dialog.close();
+    renderPatientsTable(document.getElementById('patients-table-search')?.value.trim() || '');
+    showToast('Details saved.');
+  });
+
+  dialog.querySelector('[data-cancel]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+
 // Simple pop-up with a quick summary of one patient (staff)
 function openPatientSummary(patientId) {
   const patient = PatientStore.getById(patientId);
@@ -134,7 +267,10 @@ function openPatientSummary(patientId) {
   editBtn.type = 'button';
   editBtn.className = 'rx-btn';
   editBtn.textContent = 'Edit details';
-  editBtn.addEventListener('click', () => showToast('The Edit details form is coming in the next step.'));
+  editBtn.addEventListener('click', () => {
+    dialog.close();
+    openPatientEditForm(patient.id);
+  });
 
   const toggleBtn = document.createElement('button');
   toggleBtn.type = 'button';
