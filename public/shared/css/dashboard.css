@@ -5551,3 +5551,103 @@ html.privacy-gate-pending .app {
   color: var(--red-dark);
   border-color: var(--red-dark);
 }
+
+
+/* ===== Staff Edit details form ===== */
+.patient-edit {
+  width: min(94vw, 640px);
+  max-height: 90vh;            /* long form scrolls inside the pop-up */
+  overflow-y: auto;
+}
+
+.patient-edit-form fieldset {
+  margin: 16px 0 0;
+  padding: 14px 16px 16px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.patient-edit-form legend {
+  padding: 0 8px;
+  font-weight: 700;
+  color: var(--navy-primary);
+}
+
+/* 1 column on phones, 2 on wider screens */
+.patient-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px 16px;
+}
+
+@media (min-width: 560px) {
+  .patient-edit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .patient-edit-grid .full {
+    grid-column: 1 / -1;
+  }
+}
+
+.patient-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.patient-edit-form input[type="text"],
+.patient-edit-form input[type="tel"],
+.patient-edit-form input[type="date"],
+.patient-edit-form input[type="number"],
+.patient-edit-form select {
+  min-height: 46px;            /* easy to tap */
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 400;
+  border: 1.5px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.patient-edit-form input:focus-visible,
+.patient-edit-form select:focus-visible {
+  outline: 3px solid var(--navy-light);
+  outline-offset: 1px;
+}
+
+.patient-edit-form input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Checkbox sits next to its text, not above it */
+.patient-edit-form label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+}
+
+.patient-edit-form label.check input {
+  width: 22px;
+  height: 22px;
+}
+
+.patient-edit-form .hint {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+
+.patient-edit-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: sticky;            /* Save and Cancel stay visible while scrolling */
+  bottom: -20px;
+  padding: 12px 0 4px;
+  background: var(--color-surface);
+}
