@@ -24,20 +24,74 @@ function renderDashboardStats() {
 
 let patientsActiveTab = 'active';
 
+const INACTIVE_AFTER_MONTHS = 6;
+
+const PATIENT_TAB_HINTS = {
+  active: 'Logged in within the last 6 months.',
+  inactive: 'No login in the last 6 months (or never). They can still log in. Review and decide whether to deactivate.',
+  archived: 'Turned off by staff. These residents cannot log in until activated again.'
+};
+
+// Logged in within the last 6 months? (never logged in = not recent)
+function isRecentlyActive(patient) {
+  if (!patient.lastLogin) return false;
+  const cutoff = new Date();
+  cutoff.setMonth(cutoff.getMonth() - INACTIVE_AFTER_MONTHS);
+  return new Date(patient.lastLogin) >= cutoff;
+}
+
+// Which tab a patient belongs to: 'active', 'inactive' or 'archived' (shown as "Deactivated")
+function patientTabOf(patient) {
+  if (patient.archived) return 'archived';
+  return isRecentlyActive(patient) ? 'active' : 'inactive';
+}
+
+function formatLastLogin(iso) {
+  if (!iso) return 'Never';
+  return new Date(iso).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function getInitials(patient) {
+  return (patient.name || patient.username)
+    .split(' ').filter(Boolean).slice(0, 2)
+    .map((word) => word[0].toUpperCase()).join('');
+}
+
+// e.g. "34 yrs · Female" (age comes from the birthdate)
+function patientAgeSex(patient) {
+  const d = patient.details || {};
+  const age = calcAge(d.birthdate);
+  const parts = [];
+  if (age !== null) parts.push(`${age} yrs`);
+  if (d.sex) parts.push(d.sex);
+  return parts.join(' · ') || 'No details yet';
+}
+
+// Small colored status badge with a word (not color only)
+function makeStatusBadge(kind, text) {
+  const badge = document.createElement('span');
+  badge.className = `patient-status patient-status--${kind}`;
+  badge.textContent = text;
+  return badge;
+}
+
 function renderPatientsTable(searchQuery = '') {
   const tbody = document.getElementById('patients-table-body');
   const emptyEl = document.getElementById('patients-empty');
   const countBadge = document.getElementById('patients-records-count');
-  const activeCountEl = document.getElementById('patients-tab-count-active');
-  const archivedCountEl = document.getElementById('patients-tab-count-archived');
   if (!tbody) return;
 
   const allPatients = PatientStore.getAll();
-  if (activeCountEl) activeCountEl.textContent = allPatients.filter((p) => !p.archived).length;
-  if (archivedCountEl) archivedCountEl.textContent = allPatients.filter((p) => p.archived).length;
+  ['active', 'inactive', 'archived'].forEach((tab) => {
+    const el = document.getElementById(`patients-tab-count-${tab}`);
+    if (el) el.textContent = allPatients.filter((p) => patientTabOf(p) === tab).length;
+  });
+  const hintEl = document.getElementById('patients-tab-hint');
+  if (hintEl) hintEl.textContent = PATIENT_TAB_HINTS[patientsActiveTab];
 
-  let patients = allPatients.filter((p) => (patientsActiveTab === 'archived' ? p.archived : !p.archived));
+  let patients = allPatients.filter((p) => patientTabOf(p) === patientsActiveTab);
   const totalCount = patients.length;
+  const tabLabel = patientsActiveTab === 'archived' ? 'deactivated' : patientsActiveTab;
 
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
@@ -49,11 +103,9 @@ function renderPatientsTable(searchQuery = '') {
   }
 
   if (countBadge) {
-    if (searchQuery) {
-      countBadge.textContent = `${patients.length} of ${totalCount} ${patientsActiveTab} patients`;
-    } else {
-      countBadge.textContent = `${totalCount} ${patientsActiveTab} patient${totalCount === 1 ? '' : 's'}`;
-    }
+    countBadge.textContent = searchQuery
+      ? `${patients.length} of ${totalCount} ${tabLabel} patients`
+      : `${totalCount} ${tabLabel} patient${totalCount === 1 ? '' : 's'}`;
   }
 
   tbody.innerHTML = '';
@@ -63,15 +115,12 @@ function renderPatientsTable(searchQuery = '') {
       emptyEl.hidden = false;
       emptyEl.style.display = 'flex';
       const msgNode = emptyEl.querySelector('.empty-state-msg') || emptyEl.lastChild;
-      if (searchQuery) {
-        msgNode.textContent = `No patients found matching "${searchQuery}".`;
-      } else {
-        msgNode.textContent = patientsActiveTab === 'archived' ? 'No archived patients.' : 'No active patients.';
-      }
+      msgNode.textContent = searchQuery
+        ? `No patients found matching "${searchQuery}".`
+        : `No ${tabLabel} patients.`;
     }
     return;
   }
-
   if (emptyEl) {
     emptyEl.hidden = true;
     emptyEl.style.display = 'none';
@@ -80,64 +129,56 @@ function renderPatientsTable(searchQuery = '') {
   patients.forEach((patient) => {
     const tr = document.createElement('tr');
     tr.className = 'patient-row-clickable';
-    tr.title = 'Click to view complete patient details';
-    tr.addEventListener('click', (e) => {
-      if (e.target.closest('button')) return;
-      showPatientDetailsModal(patient);
+    tr.tabIndex = 0; // reachable with the keyboard
+    tr.title = 'Click to see a quick summary';
+    const open = () => showPatientDetailsModal(patient); // replaced by the new pop-up in the next step
+    tr.addEventListener('click', open);
+    tr.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      }
     });
 
+    // Name: initials + name + age/sex
     const nameTd = document.createElement('td');
-    nameTd.className = 'col-name' + (!patient.name ? ' table-empty-val' : '');
+    nameTd.className = 'col-name';
     nameTd.dataset.label = 'Name';
-    nameTd.textContent = patient.name || patient.username || '-';
-    nameTd.title = patient.name || patient.username || '-';
+    const cell = document.createElement('div');
+    cell.className = 'patient-cell';
+    const avatar = document.createElement('span');
+    avatar.className = 'patient-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = getInitials(patient);
+    const text = document.createElement('div');
+    const nameEl = document.createElement('div');
+    nameEl.className = 'patient-cell-name';
+    nameEl.textContent = patient.name || patient.username;
+    const subEl = document.createElement('div');
+    subEl.className = 'patient-cell-sub';
+    subEl.textContent = patientAgeSex(patient);
+    text.append(nameEl, subEl);
+    cell.append(avatar, text);
+    nameTd.appendChild(cell);
     tr.appendChild(nameTd);
 
+    // Last login
+    const loginTd = document.createElement('td');
+    loginTd.className = 'col-last-login';
+    loginTd.dataset.label = 'Last login';
+    loginTd.textContent = formatLastLogin(patient.lastLogin);
+    tr.appendChild(loginTd);
+
+    // Status: Deactivated rows also show Active / Inactive
     const statusTd = document.createElement('td');
     statusTd.className = 'col-status';
     statusTd.dataset.label = 'Status';
-    statusTd.appendChild(patient.archived ? statusPill('Archived', 'archived') : statusPill('Active', 'active'));
+    if (patient.archived) statusTd.appendChild(makeStatusBadge('deactivated', 'Deactivated'));
+    statusTd.appendChild(isRecentlyActive(patient)
+      ? makeStatusBadge('active', 'Active')
+      : makeStatusBadge('inactive', 'Inactive'));
     tr.appendChild(statusTd);
-
-    const actionsTd = document.createElement('td');
-    actionsTd.className = 'actions-cell col-actions';
-
-    // Details button
-    const detailsBtn = makeIconRowBtn({ action: 'details', label: 'View details' });
-    detailsBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      showPatientDetailsModal(patient);
-    });
-    actionsTd.appendChild(detailsBtn);
-
-    // Archive / Restore button
-    const toggleBtn = makeIconRowBtn({
-      action: patient.archived ? 'unarchive' : 'archive',
-      label: patient.archived ? 'Unarchive' : 'Archive'
-    });
-    toggleBtn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const willArchive = !patient.archived;
-      const ok = await confirmDialog({
-        title: willArchive ? 'Archive this patient?' : 'Restore this patient?',
-        message: willArchive
-          ? `${patient.name || patient.username} will no longer be able to log in until restored. Their records are kept.`
-          : `${patient.name || patient.username} will be able to log in again.`,
-        confirmLabel: willArchive ? 'Yes, Archive' : 'Yes, Restore',
-        cancelLabel: 'Cancel',
-        danger: willArchive
-      });
-      if (!ok) return;
-      PatientStore.setArchived(patient.id, willArchive);
-      const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
-      renderPatientsTable(curSearch);
-      renderDashboardStats();
-      populatePatientSelects();
-      showToast(willArchive ? 'Patient archived.' : 'Patient restored.');
-    });
-    actionsTd.appendChild(toggleBtn);
-    tr.appendChild(actionsTd);
-
+ 
     tbody.appendChild(tr);
   });
 }
