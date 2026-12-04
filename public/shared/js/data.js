@@ -99,7 +99,9 @@ const PatientStore = {
     const patients = loadPatients();
     const patient = patients.find((p) => p.id === id);
     if (!patient) return { ok: false, error: 'Patient not found.' };
-    patient.details = { ...(patient.details || {}), ...details };
+    const { address, ...rest } = details;
+    if (address !== undefined) patient.address = address;
+    patient.details = { ...(patient.details || {}), ...rest };
     savePatients(patients);
     return { ok: true };
   },
