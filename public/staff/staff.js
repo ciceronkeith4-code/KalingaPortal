@@ -308,6 +308,34 @@ function openPatientSummary(patientId) {
   dialog.showModal();
 }
 
+function openAddPatientForm() {
+  const form = document.getElementById('patient-form');
+  const nameField = document.getElementById('patient-name');
+  const ageField = document.getElementById('patient-age');
+  const addressField = document.getElementById('patient-address');
+  const usernameField = document.getElementById('patient-username');
+  const passwordField = document.getElementById('patient-password');
+  const errorEl = document.getElementById('patient-form-error');
+  if (!form) return;
+
+  errorEl.hidden = true;
+  errorEl.textContent = '';
+
+  nameField.value = '';
+  ageField.value = '';
+  addressField.value = '';
+  usernameField.value = '';
+  passwordField.value = '';
+
+  form.hidden = false;
+  nameField.focus();
+}
+
+function closeAddPatientForm() {
+  const form = document.getElementById('patient-form');
+  if (form) form.hidden = true;
+}
+
 function renderPatientsTable(searchQuery = '') {
   const tbody = document.getElementById('patients-table-body');
   const emptyEl = document.getElementById('patients-empty');
@@ -719,6 +747,47 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         renderPatientsTable(patientsSearch?.value.trim() || '');
       });
+    });
+  }
+
+  const addPatientBtn = document.getElementById('add-patient-btn');
+  if (addPatientBtn) addPatientBtn.addEventListener('click', openAddPatientForm);
+
+  const cancelPatientBtn = document.getElementById('patient-form-cancel');
+  if (cancelPatientBtn) cancelPatientBtn.addEventListener('click', closeAddPatientForm);
+
+  const addPatientForm = document.getElementById('patient-form');
+  if (addPatientForm) {
+    addPatientForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errorEl = document.getElementById('patient-form-error');
+      errorEl.hidden = true;
+
+      const name = document.getElementById('patient-name').value.trim();
+      const age = document.getElementById('patient-age').value;
+      const address = document.getElementById('patient-address').value.trim();
+      const username = document.getElementById('patient-username').value.trim();
+      const password = document.getElementById('patient-password').value;
+
+      if (!password) {
+        errorEl.textContent = 'Password is required for a new account.';
+        errorEl.hidden = false;
+        return;
+      }
+
+      const result = PatientStore.create({ username, password, name, age, address });
+      if (!result.ok) {
+        errorEl.textContent = result.error || 'Something went wrong.';
+        errorEl.hidden = false;
+        return;
+      }
+
+      closeAddPatientForm();
+      const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
+      renderPatientsTable(curSearch);
+      populatePatientSelects();
+      renderDashboardStats();
+      showToast('Patient account created.');
     });
   }
 

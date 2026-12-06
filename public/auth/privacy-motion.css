@@ -1,0 +1,585 @@
+/* ==========================================================================
+   LINKod Portal - Minimal Pure-White Data Privacy Notice & Sign-In Transition
+   Clean editorial typography, hairline structure, zero nested cards,
+   solid white post-login backdrop.
+   ========================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --emerald-verify: #059669;
+}
+
+/* ==========================================================================
+   1. Pure White Post-Login Stage Curtain
+   ========================================================================== */
+
+.auth-white-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background-color: #FFFFFF;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-out);
+}
+
+.auth-white-stage.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Subtle button verifying indicator */
+.sign-in-btn.is-verifying {
+  background-color: var(--navy-primary);
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   2. Minimal Native <dialog> Data Privacy Notice on Pure White
+   ========================================================================== */
+
+dialog.privacy-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(90vh, 700px);
+  padding: 0;
+  border: 1px solid #E5E7EB;
+  border-radius: 14px;
+  background-color: #FFFFFF;
+  color: var(--text-headline);
+  box-shadow: none;
+  overflow: hidden;
+  opacity: 0;
+  transform-origin: center;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.privacy-dialog {
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+/* MANDATORY scroll containment on modal and backdrop */
+dialog.privacy-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.privacy-dialog::backdrop {
+  background-color: rgba(255, 255, 255, 0);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+/* Open state + @starting-style + Firefox/Safari data-closing exit fallback */
+dialog.privacy-dialog[open]:where(:not([data-closing])) {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(8px) scale(0.985);
+    }
+  }
+}
+
+dialog.privacy-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: #FFFFFF;
+
+  @starting-style {
+    background-color: rgba(255, 255, 255, 0);
+  }
+}
+
+dialog.privacy-dialog[open][data-closing] {
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.privacy-dialog[open][data-closing] {
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+dialog.privacy-dialog[open][data-closing]::backdrop {
+  background-color: rgba(255, 255, 255, 0);
+}
+
+/* Clean Typographic Header */
+.privacy-head {
+  padding: 28px 32px 18px;
+  border-bottom: 1px solid #E5E7EB;
+  flex-shrink: 0;
+}
+
+.privacy-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+
+.privacy-brand-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.privacy-brand-name {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #64748B;
+}
+
+.privacy-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-headline);
+}
+
+.privacy-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #64748B;
+}
+
+.privacy-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #F1F5F9;
+  font-size: 0.84rem;
+}
+
+.privacy-account-name {
+  font-weight: 600;
+  color: var(--text-headline);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.privacy-role-text {
+  font-weight: 500;
+  color: #475569;
+  flex-shrink: 0;
+}
+
+/* Clean Editorial Scrollable Body */
+.privacy-body {
+  padding: 20px 32px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+
+.privacy-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.privacy-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.privacy-body::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1;
+  border-radius: 9999px;
+}
+
+.privacy-intro {
+  margin: 0 0 18px;
+  font-size: 0.875rem;
+  line-height: 1.62;
+  color: #334155;
+}
+
+.privacy-terms {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.privacy-term {
+  padding-top: 14px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.privacy-term dt {
+  margin: 0 0 3px;
+  font-size: 0.845rem;
+  font-weight: 600;
+  color: var(--text-headline);
+}
+
+.privacy-term dd {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.58;
+  color: #475569;
+}
+
+.privacy-term--role {
+  border-top-color: #E2E8F0;
+}
+
+.privacy-term--role dt {
+  color: var(--navy-primary);
+}
+
+/* Minimal Unboxed Consent Footer */
+.privacy-foot {
+  padding: 18px 32px 24px;
+  border-top: 1px solid #E5E7EB;
+  background-color: #FFFFFF;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.privacy-consent-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.privacy-consent-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  margin-top: 2px;
+  accent-color: var(--navy-primary);
+  cursor: pointer;
+}
+
+.privacy-consent-check span {
+  font-size: 0.855rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-headline);
+}
+
+.privacy-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.privacy-btn-decline {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid #D1D5DB;
+  background-color: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .privacy-btn-decline:hover {
+    background-color: #F8FAFC;
+    border-color: #94A3B8;
+  }
+}
+
+.privacy-btn-decline:active {
+  transform: scale(0.97);
+}
+
+.privacy-btn-decline:focus-visible {
+  outline: 2px solid var(--navy-primary);
+  outline-offset: 2px;
+}
+
+.privacy-btn-agree {
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: none;
+  background-color: var(--red-primary);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    transform 150ms var(--ease-out),
+    opacity 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .privacy-btn-agree:hover:not(:disabled) {
+    background-color: var(--red-dark);
+  }
+}
+
+.privacy-btn-agree:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.privacy-btn-agree:disabled {
+  background-color: #CBD5E1;
+  color: #64748B;
+  cursor: not-allowed;
+}
+
+.privacy-btn-agree:focus-visible {
+  outline: 2px solid var(--navy-primary);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   3. Minimal Pure-White Portal Entry Overlay
+   ========================================================================== */
+
+.auth-unlock-overlay[hidden] {
+  display: none !important;
+}
+
+.auth-unlock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background-color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+}
+
+.auth-unlock-overlay.is-visible {
+  opacity: 1;
+}
+
+.auth-unlock-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 260ms var(--ease-out);
+}
+
+.auth-unlock-overlay.is-visible .auth-unlock-inner {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.auth-unlock-overlay.is-handoff .auth-unlock-inner {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.unlock-mark {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.unlock-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.unlock-ring-track {
+  fill: none;
+  stroke: #E5E7EB;
+  stroke-width: 2;
+}
+
+.unlock-ring-arc {
+  fill: none;
+  stroke: var(--navy-primary);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-dasharray: 202;
+  stroke-dashoffset: 202;
+  transform: rotate(-90deg);
+  transform-origin: 36px 36px;
+  transition:
+    stroke-dashoffset 480ms var(--ease-in-out),
+    stroke 220ms var(--ease-out);
+}
+
+.auth-unlock-overlay.is-scanning .unlock-ring-arc {
+  stroke-dashoffset: 56;
+}
+
+.auth-unlock-overlay.is-granted .unlock-ring-arc {
+  stroke-dashoffset: 0;
+  stroke: var(--emerald-verify);
+}
+
+.unlock-logo-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.auth-unlock-overlay.is-granted .unlock-logo-img {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.unlock-check-svg {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    opacity 180ms var(--ease-out) 60ms,
+    transform 220ms var(--ease-out) 60ms;
+}
+
+.unlock-check-path {
+  fill: none;
+  stroke: var(--emerald-verify);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  transition: stroke-dashoffset 260ms var(--ease-out) 80ms;
+}
+
+.auth-unlock-overlay.is-granted .unlock-check-svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.auth-unlock-overlay.is-granted .unlock-check-path {
+  stroke-dashoffset: 0;
+}
+
+.unlock-user-name {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-headline);
+}
+
+.unlock-status-text {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #64748B;
+  transition: color 200ms ease, opacity 180ms ease;
+}
+
+.auth-unlock-overlay.is-granted .unlock-status-text {
+  color: var(--emerald-verify);
+}
+
+/* ==========================================================================
+   4. Responsive & Reduced Motion
+   ========================================================================== */
+
+@media (max-width: 560px) {
+  dialog.privacy-dialog {
+    width: calc(100vw - 20px);
+    max-height: 92vh;
+    border-radius: 12px;
+  }
+
+  .privacy-head {
+    padding: 22px 20px 16px;
+  }
+
+  .privacy-body {
+    padding: 18px 20px 18px;
+  }
+
+  .privacy-foot {
+    padding: 16px 20px 20px;
+  }
+
+  .privacy-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .privacy-btn-decline,
+  .privacy-btn-agree {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-white-stage,
+  dialog.privacy-dialog,
+  dialog.privacy-dialog::backdrop,
+  .auth-unlock-overlay,
+  .auth-unlock-inner,
+  .unlock-ring-arc,
+  .unlock-check-path {
+    transition-duration: 100ms;
+  }
+
+  dialog.privacy-dialog,
+  .auth-unlock-inner {
+    transform: none !important;
+  }
+}

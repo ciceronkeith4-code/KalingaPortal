@@ -1213,12 +1213,12 @@ body {
   background: var(--color-surface);
   border: 1px solid #E2E8F0;
   border-radius: 16px;
-  padding: 28px;
+  padding: 24px 26px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .section-card h2 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   font-size: 1.375rem;
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -1226,17 +1226,40 @@ body {
 }
 
 .section-card .section-sub {
-  margin: 0 0 18px;
+  margin: 0 0 14px;
   font-size: 0.9375rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.45;
   color: #475569;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.section-head-text {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.section-head .section-sub {
+  margin-bottom: 0;
 }
 
 .section-toolbar {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
+}
+
+.section-head .section-toolbar {
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 
 /* ==========================================================================
@@ -2210,8 +2233,8 @@ body {
   background: #F8FAFC;
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 24px;
-  margin-bottom: 24px;
+  padding: 20px 22px;
+  margin-bottom: 18px;
 }
 
 .record-form h3 {
@@ -3593,6 +3616,15 @@ body {
    Table Toolbars & Live Search Components
    ========================================================================== */
 
+.view-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
 .view-tabs {
   display: inline-flex;
   align-items: center;
@@ -3600,7 +3632,11 @@ body {
   border-radius: 12px;
   padding: 4px;
   gap: 4px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+}
+
+.view-tabs-row .view-tabs {
+  margin-bottom: 0;
 }
 
 .view-tab-btn {
@@ -3653,7 +3689,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 
@@ -4034,9 +4070,25 @@ body {
     font-weight: 800 !important;
   }
 
+  .section-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .section-head-text {
+    flex: none;
+  }
+
   .section-toolbar {
     justify-content: stretch;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
+  }
+
+  .section-head .section-toolbar {
+    width: 100%;
+    margin-bottom: 0;
   }
 
   .section-toolbar .primary-btn {
@@ -4045,10 +4097,21 @@ body {
     min-height: 46px;
   }
 
+  .view-tabs-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
   .view-tabs {
     display: flex;
     width: 100%;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
+  }
+
+  .view-tabs-row .view-tabs {
+    margin-bottom: 0;
   }
 
   .view-tab-btn {
@@ -5405,9 +5468,14 @@ html.privacy-gate-pending .app {
 
 /* ===== Staff Patients tab ===== */
 .patients-tab-hint {
-  margin: 8px 0 4px;
-  font-size: 0.95rem;
+  margin: 0 0 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
   color: var(--color-text-secondary);
+}
+
+.view-tabs-row .patients-tab-hint {
+  margin: 0;
 }
 
 /* Name cell: initials + name + age/sex */

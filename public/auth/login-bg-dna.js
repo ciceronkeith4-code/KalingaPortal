@@ -1,17 +1,23 @@
 /**
- * LoginBackgroundDNA - Three.js Single Centered Slanted DNA + Full-Viewport Atoms, Molecules & Tiny Particles
- * Uses Three.js ESM via CDN (zero extra local library storage) with GPU shaders.
- * Dynamically adapts to viewport aspect ratio so left/right flanks and edges are richly populated,
- * while keeping the center login form crisp and dominant.
+ * LoginBackground3D - Photorealistic PBR Three.js Medical Studio Scene
+ * Barangay 386 LINKod Health Portal
+ *
+ * Features physically shaded 3D studio-lit assets using PMREM procedural softbox
+ * reflections, ACES Filmic tone mapping, and atmospheric studio depth:
+ *  - Sculpted 3D Double Helix (glossy navy ceramic backbones, ruby & pearl base-pairs, metallic collars)
+ *  - Photorealistic two-tone pharmaceutical capsules (lathe-sculpted cap/body with clearcoat gelatin gloss)
+ *  - Anatomically sculpted biconcave red blood cells (Evans-Fung mathematical profile + velvet ruby sheen)
+ *  - Translucent optical glass micro-droplets & suspended bokeh spheres in laminar fluid currents
  */
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js';
 
-(function initLoginBackgroundDNA() {
+(function initPhotorealisticMedicalBackdrop() {
   const container = document.getElementById('login-bg-dna');
   const canvas = document.getElementById('login-bg-canvas');
   if (!container || !canvas) return;
 
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
 
   function revealContainer() {
     container.classList.add('is-ready');
@@ -29,662 +35,587 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.m
       canvas,
       alpha: true,
       antialias: true,
-      powerPreference: 'low-power'
+      powerPreference: 'high-performance'
     });
   } catch (err) {
     return;
   }
 
-  const scene = new THREE.Scene();
-  const FOV_DEG = 42;
-  const CAMERA_Z = 12.5;
-  const camera = new THREE.PerspectiveCamera(FOV_DEG, window.innerWidth / Math.max(window.innerHeight, 1), 0.1, 40);
-  camera.position.set(0, 0, CAMERA_Z);
-
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
-  let visibleHalfHeight = Math.tan(THREE.MathUtils.degToRad(FOV_DEG / 2)) * CAMERA_Z;
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2('#FFFFFF', 0.034);
+
+  const FOV_DEG = 38;
+  const DEFAULT_CAM_Z = 13.4;
+  const camera = new THREE.PerspectiveCamera(
+    FOV_DEG,
+    window.innerWidth / Math.max(window.innerHeight, 1),
+    0.1,
+    45
+  );
+  camera.position.set(0, 0, DEFAULT_CAM_Z);
+
+  let visibleHalfHeight = Math.tan(THREE.MathUtils.degToRad(FOV_DEG / 2)) * DEFAULT_CAM_Z;
   let visibleHalfWidth = visibleHalfHeight * camera.aspect;
 
-  // Kalinga Portal Color Palette
-  const COLOR_NAVY_DEEP = new THREE.Color('#0F1A4D');
-  const COLOR_NAVY = new THREE.Color('#1B2A80');
-  const COLOR_NAVY_LIGHT = new THREE.Color('#2A3FA8');
-  const COLOR_RED = new THREE.Color('#E01E1E');
+  /* ==========================================================================
+     1. Procedural Studio Softbox Environment Map (HDR-like Specular Reflections)
+     ========================================================================== */
+  function createStudioEnvironment(webglRenderer) {
+    const pmrem = new THREE.PMREMGenerator(webglRenderer);
+    pmrem.compileEquirectangularShader();
 
-  // 1. Single Big Centered Slanted DNA Helix
-  const PAIRS_PER_HELIX = 36;
-  const BRIDGE_DOTS_PER_PAIR = 4;
-  const MERGE_DOT_COUNT = 68;
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color('#EEF3FC');
 
-  // 2. Scattered Atoms (6 Bohr atoms distributed across left, right, and outer areas)
-  const ATOM_COUNT = 6;
-  const ELECTRONS_PER_ATOM = 4;
-  const DOTS_PER_ATOM = 1 + ELECTRONS_PER_ATOM;
-  const ORBITS_PER_ATOM = 2;
-  const SEGMENTS_PER_ORBIT = 20;
-  const TOTAL_ATOM_DOTS = ATOM_COUNT * DOTS_PER_ATOM;
-  const TOTAL_ATOM_LINE_SEGMENTS = ATOM_COUNT * ORBITS_PER_ATOM * SEGMENTS_PER_ORBIT;
+    const lightPanelGeo = new THREE.PlaneGeometry(1, 1);
 
-  // 3. Scattered Molecules (6 molecular clusters distributed across left, right, and outer areas)
-  const MOLECULE_COUNT = 6;
-  const NODES_PER_MOLECULE = 6;
-  const BONDS_PER_MOLECULE = 6;
-  const TOTAL_MOLECULE_DOTS = MOLECULE_COUNT * NODES_PER_MOLECULE;
-  const TOTAL_MOLECULE_LINE_SEGMENTS = MOLECULE_COUNT * BONDS_PER_MOLECULE;
-
-  // 4. Tiny Scattered Ambient Particles spanning entire viewport width & height
-  const TINY_PARTICLE_COUNT = 140;
-
-  const helix = {
-    baseX: 0,
-    baseY: 0,
-    tiltZ: -0.62,
-    radius: 1.95,
-    height: 18.0,
-    phaseOffset: 0.0,
-    speed: 0.42
-  };
-
-  const TOTAL_STRAND_NODES = PAIRS_PER_HELIX * 2;
-  const TOTAL_BRIDGE_DOTS = PAIRS_PER_HELIX * BRIDGE_DOTS_PER_PAIR;
-  const TOTAL_POINTS =
-    TOTAL_STRAND_NODES +
-    TOTAL_BRIDGE_DOTS +
-    MERGE_DOT_COUNT +
-    TOTAL_ATOM_DOTS +
-    TOTAL_MOLECULE_DOTS +
-    TINY_PARTICLE_COUNT;
-
-  const positions = new Float32Array(TOTAL_POINTS * 3);
-  const colors = new Float32Array(TOTAL_POINTS * 3);
-  const sizes = new Float32Array(TOTAL_POINTS);
-  const alphas = new Float32Array(TOTAL_POINTS);
-
-  const nodePulse = new Float32Array(TOTAL_STRAND_NODES);
-  const strandNodePositions = new Float32Array(TOTAL_STRAND_NODES * 3);
-
-  const TOTAL_RUNGS = PAIRS_PER_HELIX;
-  const TOTAL_LINE_SEGMENTS =
-    TOTAL_RUNGS +
-    TOTAL_ATOM_LINE_SEGMENTS +
-    TOTAL_MOLECULE_LINE_SEGMENTS;
-  const linePositions = new Float32Array(TOTAL_LINE_SEGMENTS * 2 * 3);
-  const lineColors = new Float32Array(TOTAL_LINE_SEGMENTS * 2 * 3);
-
-  let ptr = 0;
-
-  // --- Strand Nodes ---
-  for (let p = 0; p < PAIRS_PER_HELIX; p++) {
-    const cA = p % 3 === 0 ? COLOR_NAVY_DEEP : p % 2 === 0 ? COLOR_NAVY : COLOR_NAVY_LIGHT;
-    colors[ptr * 3] = cA.r;
-    colors[ptr * 3 + 1] = cA.g;
-    colors[ptr * 3 + 2] = cA.b;
-    sizes[ptr] = 19.0;
-    alphas[ptr] = 0.34;
-    ptr++;
-
-    const isRed = p % 3 === 1;
-    const cB = isRed ? COLOR_RED : COLOR_NAVY;
-    colors[ptr * 3] = cB.r;
-    colors[ptr * 3 + 1] = cB.g;
-    colors[ptr * 3 + 2] = cB.b;
-    sizes[ptr] = isRed ? 20.5 : 18.0;
-    alphas[ptr] = isRed ? 0.36 : 0.32;
-    ptr++;
-  }
-
-  // --- Base-pair Bridge Dots ---
-  for (let p = 0; p < PAIRS_PER_HELIX; p++) {
-    for (let b = 0; b < BRIDGE_DOTS_PER_PAIR; b++) {
-      const t = (b + 1) / (BRIDGE_DOTS_PER_PAIR + 1);
-      const cMix = p % 3 === 1
-        ? COLOR_NAVY.clone().lerp(COLOR_RED, t)
-        : COLOR_NAVY_DEEP.clone().lerp(COLOR_NAVY_LIGHT, t);
-      colors[ptr * 3] = cMix.r;
-      colors[ptr * 3 + 1] = cMix.g;
-      colors[ptr * 3 + 2] = cMix.b;
-      sizes[ptr] = 9.0;
-      alphas[ptr] = 0.17;
-      ptr++;
-    }
-  }
-
-  // --- Merging Dots (spawning across full viewport width including outer flanks) ---
-  const mergeStartIdx = ptr;
-  const mergeDots = [];
-
-  function spawnMergeDot(dot, initialRandomProgress) {
-    const targetNodeIndex = Math.floor(Math.random() * TOTAL_STRAND_NODES);
-    const edgeChoice = Math.random();
-    let ox;
-    let oy;
-    if (edgeChoice < 0.72) {
-      // Spawn predominantly from left & right flank padding areas
-      const side = Math.random() < 0.5 ? -1 : 1;
-      ox = side * visibleHalfWidth * (0.38 + Math.random() * 0.58);
-      oy = (Math.random() - 0.5) * visibleHalfHeight * 1.75;
-    } else {
-      const angle = Math.random() * Math.PI * 2;
-      ox = Math.cos(angle) * visibleHalfWidth * 0.65;
-      oy = Math.sin(angle) * visibleHalfHeight * 0.85;
+    function addSoftbox(w, h, pos, lookAt, rgb) {
+      const col = new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]);
+      const mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
+      const panel = new THREE.Mesh(lightPanelGeo, mat);
+      panel.scale.set(w, h, 1);
+      panel.position.set(pos[0], pos[1], pos[2]);
+      panel.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+      envScene.add(panel);
+      return mat;
     }
 
-    dot.targetNode = targetNodeIndex;
-    dot.originX = ox;
-    dot.originY = oy;
-    dot.originZ = (Math.random() - 0.5) * 3.0;
-    dot.curveOffset = (Math.random() - 0.5) * 1.6;
-    dot.progress = initialRandomProgress ? Math.random() : 0;
-    dot.speed = 0.15 + Math.random() * 0.14;
-    dot.baseSize = 10.5 + Math.random() * 6.5;
-    dot.isRed = Math.random() < 0.28;
+    const mats = [
+      // Main overhead clinical white softbox
+      addSoftbox(14, 9, [0, 10, 4], [0, 0, 0], [3.6, 3.8, 4.1]),
+      // Crisp key studio window (upper-left)
+      addSoftbox(8, 12, [-10, 5, 7], [0, 0, 0], [2.8, 3.2, 4.2]),
+      // Clean silver rim fill (right-front)
+      addSoftbox(7, 11, [11, 2, 5], [0, 0, 0], [2.6, 2.7, 3.0]),
+      // Subtle warm crimson accent reflection card (lower-right)
+      addSoftbox(6, 5, [8, -7, 3], [0, 0, 0], [1.9, 0.35, 0.38]),
+      // Deep navy floor bounce card for grounded studio contrast
+      addSoftbox(16, 12, [0, -10, 0], [0, 0, 0], [0.22, 0.30, 0.58])
+    ];
+
+    const envRT = pmrem.fromScene(envScene, 0.035);
+    lightPanelGeo.dispose();
+    mats.forEach((m) => m.dispose());
+    pmrem.dispose();
+    return envRT.texture;
   }
 
-  for (let i = 0; i < MERGE_DOT_COUNT; i++) {
-    const dot = {};
-    spawnMergeDot(dot, true);
-    mergeDots.push(dot);
+  scene.environment = createStudioEnvironment(renderer);
 
-    const c = dot.isRed ? COLOR_RED : COLOR_NAVY_LIGHT;
-    colors[ptr * 3] = c.r;
-    colors[ptr * 3 + 1] = c.g;
-    colors[ptr * 3 + 2] = c.b;
-    sizes[ptr] = dot.baseSize;
-    alphas[ptr] = 0.30;
-    ptr++;
-  }
+  /* ==========================================================================
+     2. Three-Point Clinical Studio Lighting
+     ========================================================================== */
+  const hemiLight = new THREE.HemisphereLight('#FFFFFF', '#D2DDF7', 1.15);
+  scene.add(hemiLight);
 
-  // --- Scattered Atoms using normalized viewport coordinates (nx, ny) ---
-  const atomStartIdx = ptr;
-  const atoms = [
-    // Left flank & edges
-    { nx: -0.84, ny: 0.62, z: -0.9, radius: 0.72, tiltA: 0.55, tiltB: -0.55, speed: 0.95, phase: 0.2, redNucleus: true },
-    { nx: -0.78, ny: -0.58, z: -1.2, radius: 0.66, tiltA: 0.72, tiltB: -0.35, speed: -0.85, phase: 1.7, redNucleus: false },
-    { nx: -0.52, ny: -0.10, z: -1.4, radius: 0.56, tiltA: -0.45, tiltB: 0.62, speed: 0.82, phase: 2.8, redNucleus: false },
-    // Right flank & edges
-    { nx: 0.83, ny: 0.58, z: -1.0, radius: 0.68, tiltA: -0.60, tiltB: 0.50, speed: 0.88, phase: 3.1, redNucleus: false },
-    { nx: 0.80, ny: -0.60, z: -0.9, radius: 0.72, tiltA: 0.48, tiltB: -0.68, speed: -0.92, phase: 4.4, redNucleus: true },
-    { nx: 0.54, ny: 0.14, z: -1.5, radius: 0.56, tiltA: 0.64, tiltB: -0.42, speed: -0.80, phase: 0.9, redNucleus: false }
-  ];
+  const keyLight = new THREE.DirectionalLight('#FFFFFF', 2.35);
+  keyLight.position.set(6.5, 9.5, 10.5);
+  scene.add(keyLight);
 
-  for (let aIdx = 0; aIdx < ATOM_COUNT; aIdx++) {
-    const atom = atoms[aIdx];
-    const nucCol = atom.redNucleus ? COLOR_RED : COLOR_NAVY;
-    colors[ptr * 3] = nucCol.r;
-    colors[ptr * 3 + 1] = nucCol.g;
-    colors[ptr * 3 + 2] = nucCol.b;
-    sizes[ptr] = 15.5;
-    alphas[ptr] = 0.36;
-    ptr++;
+  const rimLight = new THREE.DirectionalLight('#B8CCF8', 1.45);
+  rimLight.position.set(-8.5, 4.5, -6.0);
+  scene.add(rimLight);
 
-    for (let e = 0; e < ELECTRONS_PER_ATOM; e++) {
-      const eCol = e === 0 && !atom.redNucleus ? COLOR_RED : COLOR_NAVY_LIGHT;
-      colors[ptr * 3] = eCol.r;
-      colors[ptr * 3 + 1] = eCol.g;
-      colors[ptr * 3 + 2] = eCol.b;
-      sizes[ptr] = 9.0;
-      alphas[ptr] = 0.34;
-      ptr++;
-    }
-  }
+  const accentLight = new THREE.PointLight('#FF3B47', 4.0, 24, 1.6);
+  accentLight.position.set(6.5, -5.0, 5.0);
+  scene.add(accentLight);
 
-  // --- Scattered Molecules using normalized viewport coordinates (nx, ny) ---
-  const moleculeStartIdx = ptr;
-  const ringNodes = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    ringNodes.push([Math.cos(a) * 0.72, Math.sin(a) * 0.72, (i % 2 === 0 ? 0.12 : -0.12)]);
-  }
-  const ringBonds = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]];
-
-  const branchedNodes = [
-    [0, 0, 0],
-    [0.72, 0.38, 0.18],
-    [-0.70, 0.42, -0.15],
-    [0.08, -0.78, 0.14],
-    [1.28, -0.12, -0.18],
-    [-1.22, -0.18, 0.22]
-  ];
-  const branchedBonds = [[0, 1], [0, 2], [0, 3], [1, 4], [2, 5], [1, 2]];
-
-  const molecules = [
-    // Left flank & upper/lower outer zones
-    { nx: -0.86, ny: 0.02, z: -1.3, scale: 0.86, rotSpeedY: 0.24, rotSpeedZ: 0.14, phase: 0.4, nodes: ringNodes, bonds: ringBonds, redIdx: 2 },
-    { nx: -0.56, ny: 0.74, z: -1.5, scale: 0.74, rotSpeedY: 0.20, rotSpeedZ: -0.18, phase: 3.8, nodes: branchedNodes, bonds: branchedBonds, redIdx: 3 },
-    { nx: -0.48, ny: -0.76, z: -1.6, scale: 0.70, rotSpeedY: -0.22, rotSpeedZ: 0.16, phase: 1.5, nodes: ringNodes, bonds: ringBonds, redIdx: 1 },
-    // Right flank & upper/lower outer zones
-    { nx: 0.85, ny: -0.04, z: -1.2, scale: 0.88, rotSpeedY: -0.22, rotSpeedZ: -0.16, phase: 2.1, nodes: branchedNodes, bonds: branchedBonds, redIdx: 0 },
-    { nx: 0.56, ny: -0.74, z: -1.5, scale: 0.76, rotSpeedY: -0.25, rotSpeedZ: 0.15, phase: 1.2, nodes: ringNodes, bonds: ringBonds, redIdx: 4 },
-    { nx: 0.50, ny: 0.74, z: -1.6, scale: 0.72, rotSpeedY: 0.21, rotSpeedZ: -0.14, phase: 2.9, nodes: branchedNodes, bonds: branchedBonds, redIdx: 5 }
-  ];
-
-  for (let mIdx = 0; mIdx < MOLECULE_COUNT; mIdx++) {
-    const mol = molecules[mIdx];
-    for (let n = 0; n < NODES_PER_MOLECULE; n++) {
-      const isAccent = n === mol.redIdx;
-      const col = isAccent ? COLOR_RED : n % 2 === 0 ? COLOR_NAVY : COLOR_NAVY_LIGHT;
-      colors[ptr * 3] = col.r;
-      colors[ptr * 3 + 1] = col.g;
-      colors[ptr * 3 + 2] = col.b;
-      sizes[ptr] = isAccent ? 13.0 : 11.0;
-      alphas[ptr] = isAccent ? 0.34 : 0.28;
-      ptr++;
-    }
-  }
-
-  // --- Tiny Scattered Ambient Particles (normalized nx/ny so full viewport stays populated) ---
-  const tinyStartIdx = ptr;
-  const tinyParticles = [];
-
-  for (let i = 0; i < TINY_PARTICLE_COUNT; i++) {
-    const isRed = Math.random() < 0.22;
-    const col = isRed ? COLOR_RED : Math.random() < 0.5 ? COLOR_NAVY : COLOR_NAVY_LIGHT;
-    const p = {
-      normX: (Math.random() - 0.5) * 2.08, // -1.04 to +1.04 of visibleHalfWidth
-      normY: (Math.random() - 0.5) * 2.08, // -1.04 to +1.04 of visibleHalfHeight
-      z: (Math.random() - 0.5) * 3.2 - 0.5,
-      vx: (Math.random() - 0.5) * 0.018,
-      vy: 0.014 + Math.random() * 0.024,
-      swayAmp: 0.14 + Math.random() * 0.24,
-      swayFreq: 0.4 + Math.random() * 0.6,
-      phase: Math.random() * Math.PI * 2
-    };
-    tinyParticles.push(p);
-
-    colors[ptr * 3] = col.r;
-    colors[ptr * 3 + 1] = col.g;
-    colors[ptr * 3 + 2] = col.b;
-    sizes[ptr] = 4.5 + Math.random() * 4.2;
-    alphas[ptr] = 0.18 + Math.random() * 0.14;
-    ptr++;
-  }
-
-  // --- Line Colors (DNA rungs + Atom orbital rings + Molecule covalent bonds) ---
-  let lineColorPtr = 0;
-  for (let p = 0; p < PAIRS_PER_HELIX; p++) {
-    const c1 = COLOR_NAVY;
-    const c2 = p % 3 === 1 ? COLOR_RED : COLOR_NAVY_LIGHT;
-    lineColors[lineColorPtr++] = c1.r;
-    lineColors[lineColorPtr++] = c1.g;
-    lineColors[lineColorPtr++] = c1.b;
-    lineColors[lineColorPtr++] = c2.r;
-    lineColors[lineColorPtr++] = c2.g;
-    lineColors[lineColorPtr++] = c2.b;
-  }
-
-  for (let s = 0; s < TOTAL_ATOM_LINE_SEGMENTS; s++) {
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.r;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.g;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.b;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.r;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.g;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.b;
-  }
-
-  for (let s = 0; s < TOTAL_MOLECULE_LINE_SEGMENTS; s++) {
-    lineColors[lineColorPtr++] = COLOR_NAVY.r;
-    lineColors[lineColorPtr++] = COLOR_NAVY.g;
-    lineColors[lineColorPtr++] = COLOR_NAVY.b;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.r;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.g;
-    lineColors[lineColorPtr++] = COLOR_NAVY_LIGHT.b;
-  }
-
-  const pointsGeo = new THREE.BufferGeometry();
-  const posAttr = new THREE.BufferAttribute(positions, 3);
-  const colAttr = new THREE.BufferAttribute(colors, 3);
-  const sizeAttr = new THREE.BufferAttribute(sizes, 1);
-  const alphaAttr = new THREE.BufferAttribute(alphas, 1);
-
-  pointsGeo.setAttribute('position', posAttr);
-  pointsGeo.setAttribute('aColor', colAttr);
-  pointsGeo.setAttribute('aSize', sizeAttr);
-  pointsGeo.setAttribute('aAlpha', alphaAttr);
-
-  const pointsMaterial = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-      uCenterClearX: { value: window.innerWidth <= 640 ? 1.85 : 2.75 },
-      uCenterClearY: { value: 2.8 },
-      uHalfWidth: { value: visibleHalfWidth },
-      uHalfHeight: { value: visibleHalfHeight }
-    },
-    vertexShader: `
-      attribute float aSize;
-      attribute float aAlpha;
-      attribute vec3 aColor;
-      uniform float uPixelRatio;
-      uniform float uCenterClearX;
-      uniform float uCenterClearY;
-      uniform float uHalfWidth;
-      uniform float uHalfHeight;
-      varying vec3 vColor;
-      varying float vAlpha;
-
-      void main() {
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        // Gentle elliptical center softening so login boxes and text always stand out cleanly
-        vec2 normCenter = vec2(position.x / uCenterClearX, position.y / uCenterClearY);
-        float centerDist = length(normCenter);
-        float centerSoftMask = mix(0.42, 1.0, smoothstep(0.25, 1.25, centerDist));
-
-        // Responsive outer edge fade based on actual viewport frustum width & height
-        float edgeX = 1.0 - smoothstep(uHalfWidth * 0.94, uHalfWidth * 1.12, abs(position.x));
-        float edgeY = 1.0 - smoothstep(uHalfHeight * 0.90, uHalfHeight * 1.10, abs(position.y));
-        float depthScale = clamp(12.5 / -mvPosition.z, 0.78, 1.25);
-
-        vColor = aColor;
-        vAlpha = aAlpha * centerSoftMask * edgeX * edgeY;
-        gl_PointSize = aSize * uPixelRatio * depthScale;
-        gl_Position = projectionMatrix * mvPosition;
-      }
-    `,
-    fragmentShader: `
-      varying vec3 vColor;
-      varying float vAlpha;
-
-      void main() {
-        vec2 uv = gl_PointCoord - vec2(0.5);
-        float d = length(uv);
-        if (d > 0.5) discard;
-
-        float circle = smoothstep(0.5, 0.24, d);
-        float core = smoothstep(0.32, 0.06, d);
-        float alpha = vAlpha * (circle * 0.65 + core * 0.35);
-        gl_FragColor = vec4(vColor, alpha);
-      }
-    `
+  /* ==========================================================================
+     3. Physically Based Materials (Ceramic, Gelatin Enamel, Bio-Membrane, Glass)
+     ========================================================================== */
+  const matNavyCeramic = new THREE.MeshPhysicalMaterial({
+    color: '#162573',
+    roughness: 0.16,
+    metalness: 0.10,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+    reflectivity: 0.95,
+    envMapIntensity: 1.55
   });
 
-  const pointsMesh = new THREE.Points(pointsGeo, pointsMaterial);
-  scene.add(pointsMesh);
+  const matNavySatin = new THREE.MeshPhysicalMaterial({
+    color: '#253EA3',
+    roughness: 0.22,
+    metalness: 0.18,
+    clearcoat: 0.88,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 1.4
+  });
 
-  const linesGeo = new THREE.BufferGeometry();
-  const linePosAttr = new THREE.BufferAttribute(linePositions, 3);
-  linesGeo.setAttribute('position', linePosAttr);
-  linesGeo.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
+  const matCrimsonGelatin = new THREE.MeshPhysicalMaterial({
+    color: '#D81919',
+    roughness: 0.13,
+    metalness: 0.04,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
+    reflectivity: 1.0,
+    sheen: 0.35,
+    sheenColor: new THREE.Color('#FF6B6B'),
+    envMapIntensity: 1.65
+  });
 
-  const linesMat = new THREE.LineBasicMaterial({
-    vertexColors: true,
+  const matPearlWhite = new THREE.MeshPhysicalMaterial({
+    color: '#F7F9FD',
+    roughness: 0.14,
+    metalness: 0.04,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.07,
+    envMapIntensity: 1.45
+  });
+
+  const matBrushedMetal = new THREE.MeshPhysicalMaterial({
+    color: '#DCE4F2',
+    roughness: 0.20,
+    metalness: 0.88,
+    clearcoat: 0.4,
+    envMapIntensity: 1.5
+  });
+
+  const matErythrocyte = new THREE.MeshPhysicalMaterial({
+    color: '#C71624',
+    roughness: 0.27,
+    metalness: 0.02,
+    clearcoat: 0.68,
+    clearcoatRoughness: 0.20,
+    sheen: 0.92,
+    sheenRoughness: 0.36,
+    sheenColor: new THREE.Color('#FF7380'),
+    envMapIntensity: 1.3
+  });
+
+  const matOpticalGlass = new THREE.MeshPhysicalMaterial({
+    color: '#EEF4FF',
+    roughness: 0.04,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
     transparent: true,
-    opacity: 0.13,
+    opacity: 0.46,
+    reflectivity: 1.0,
+    envMapIntensity: 2.1,
     depthWrite: false
   });
-  const linesMesh = new THREE.LineSegments(linesGeo, linesMat);
-  scene.add(linesMesh);
 
-  function easeInOutCubic(t) {
-    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const matSoftIceSphere = new THREE.MeshPhysicalMaterial({
+    color: '#DBE5FA',
+    roughness: 0.18,
+    metalness: 0.06,
+    clearcoat: 0.9,
+    transparent: true,
+    opacity: 0.62,
+    envMapIntensity: 1.5
+  });
+
+  /* ==========================================================================
+     4. Sculpted 3D Double Helix (Continuous PBR Tubes + Base-Pair Bridges)
+     ========================================================================== */
+  const helixPivot = new THREE.Group();
+  const helixSpinner = new THREE.Group();
+  helixPivot.add(helixSpinner);
+  scene.add(helixPivot);
+
+  const HELIX_HEIGHT = 17.5;
+  const HELIX_RADIUS = 1.68;
+  const HELIX_TURNS = 2.15;
+  const HELIX_SAMPLES = 96;
+
+  const strandPointsA = [];
+  const strandPointsB = [];
+  for (let i = 0; i <= HELIX_SAMPLES; i++) {
+    const t = i / HELIX_SAMPLES;
+    const y = (t - 0.5) * HELIX_HEIGHT;
+    const theta = t * Math.PI * 2 * HELIX_TURNS;
+    strandPointsA.push(new THREE.Vector3(Math.cos(theta) * HELIX_RADIUS, y, Math.sin(theta) * HELIX_RADIUS));
+    strandPointsB.push(new THREE.Vector3(-Math.cos(theta) * HELIX_RADIUS, y, -Math.sin(theta) * HELIX_RADIUS));
   }
 
-  function orbitPoint3D(radius, theta, tiltZ, tiltX) {
-    const lx = Math.cos(theta) * radius;
-    const ly = Math.sin(theta) * radius * 0.44;
-    const cz = Math.cos(tiltZ);
-    const sz = Math.sin(tiltZ);
-    const rx = lx * cz - ly * sz;
-    const ry0 = lx * sz + ly * cz;
-    const cx = Math.cos(tiltX);
-    const sx = Math.sin(tiltX);
-    return [rx, ry0 * cx, ry0 * sx];
+  const curveA = new THREE.CatmullRomCurve3(strandPointsA);
+  const curveB = new THREE.CatmullRomCurve3(strandPointsB);
+
+  const backboneGeoA = new THREE.TubeGeometry(curveA, 150, 0.125, 14, false);
+  const backboneGeoB = new THREE.TubeGeometry(curveB, 150, 0.125, 14, false);
+
+  const backboneMeshA = new THREE.Mesh(backboneGeoA, matNavyCeramic);
+  const backboneMeshB = new THREE.Mesh(backboneGeoB, matNavySatin);
+  helixSpinner.add(backboneMeshA, backboneMeshB);
+
+  // Sculpted 3D base-pair bridges with pearl/ruby ends and metallic center collars
+  const RUNG_COUNT = 26;
+  const halfRungGeo = new THREE.CylinderGeometry(0.056, 0.066, HELIX_RADIUS * 0.94, 14);
+  halfRungGeo.rotateZ(Math.PI / 2); // Align along X
+  const collarGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.24, 16);
+  collarGeo.rotateZ(Math.PI / 2);
+  const nodeCapGeo = new THREE.SphereGeometry(0.185, 18, 14);
+
+  const tempDir = new THREE.Vector3();
+  const xAxis = new THREE.Vector3(1, 0, 0);
+
+  for (let r = 0; r < RUNG_COUNT; r++) {
+    const t = (r + 0.5) / RUNG_COUNT;
+    const pA = curveA.getPoint(t);
+    const pB = curveB.getPoint(t);
+    const mid = pA.clone().add(pB).multiplyScalar(0.5);
+
+    const rungGroup = new THREE.Group();
+    rungGroup.position.copy(mid);
+    tempDir.subVectors(pB, pA).normalize();
+    rungGroup.quaternion.setFromUnitVectors(xAxis, tempDir);
+
+    const isCrimsonPair = r % 3 === 1;
+    const halfOffset = HELIX_RADIUS * 0.47;
+
+    const leftHalf = new THREE.Mesh(halfRungGeo, matPearlWhite);
+    leftHalf.position.x = -halfOffset;
+
+    const rightHalf = new THREE.Mesh(halfRungGeo, isCrimsonPair ? matCrimsonGelatin : matPearlWhite);
+    rightHalf.position.x = halfOffset;
+
+    const collar = new THREE.Mesh(collarGeo, matBrushedMetal);
+
+    const capA = new THREE.Mesh(nodeCapGeo, isCrimsonPair ? matCrimsonGelatin : matNavyCeramic);
+    capA.position.x = -HELIX_RADIUS;
+    const capB = new THREE.Mesh(nodeCapGeo, isCrimsonPair ? matPearlWhite : matNavySatin);
+    capB.position.x = HELIX_RADIUS;
+
+    rungGroup.add(leftHalf, rightHalf, collar, capA, capB);
+    helixSpinner.add(rungGroup);
   }
+
+  helixPivot.position.set(0, 0, -2.3);
+  helixPivot.rotation.set(0.12, 0, -0.58);
+
+  /* ==========================================================================
+     5. Photorealistic Two-Tone Clinical Capsules (Precision Lathe Geometry)
+     ========================================================================== */
+  function createCapsuleHalfGeometry(radius, cylLen, isCap) {
+    const pts = [];
+    const domeSteps = 14;
+    if (isCap) {
+      // Slight rounded lip seam at y = 0 -> straight barrel -> hemispherical top dome
+      pts.push(new THREE.Vector2(radius * 0.94, 0));
+      pts.push(new THREE.Vector2(radius, 0.03));
+      pts.push(new THREE.Vector2(radius, cylLen));
+      for (let i = 1; i <= domeSteps; i++) {
+        const a = (i / domeSteps) * (Math.PI / 2);
+        pts.push(new THREE.Vector2(Math.cos(a) * radius, cylLen + Math.sin(a) * radius));
+      }
+    } else {
+      // Hemispherical bottom dome -> straight barrel -> inset shoulder
+      for (let i = domeSteps; i >= 0; i--) {
+        const a = (i / domeSteps) * (Math.PI / 2);
+        pts.push(new THREE.Vector2(Math.cos(a) * radius, -cylLen - Math.sin(a) * radius));
+      }
+      pts.push(new THREE.Vector2(radius, 0.02));
+    }
+    const geo = new THREE.LatheGeometry(pts, 32);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const capsuleCapGeo = createCapsuleHalfGeometry(0.365, 0.44, true);
+  const capsuleBodyGeo = createCapsuleHalfGeometry(0.345, 0.44, false);
+  const capsuleSeamGeo = new THREE.TorusGeometry(0.352, 0.018, 12, 32);
+  capsuleSeamGeo.rotateX(Math.PI / 2);
+
+  function buildCapsule(variant) {
+    const group = new THREE.Group();
+    const topMat = variant === 'crimson-white' ? matCrimsonGelatin : matNavyCeramic;
+    const botMat = variant === 'navy-crimson' ? matCrimsonGelatin : matPearlWhite;
+
+    const cap = new THREE.Mesh(capsuleCapGeo, topMat);
+    const body = new THREE.Mesh(capsuleBodyGeo, botMat);
+    const seam = new THREE.Mesh(capsuleSeamGeo, matBrushedMetal);
+    seam.position.y = 0.015;
+
+    group.add(cap, body, seam);
+    return group;
+  }
+
+  // Positioned cleanly in left and right studio flanks across varying optical depths
+  const capsuleSpecs = [
+    { nx: -0.76, ny: 0.56, z: 0.9, scale: 1.08, variant: 'navy-white', rot: [0.5, 0.3, -0.65], spin: [0.16, 0.22, 0.08], bobAmp: 0.24, bobFreq: 0.48, phase: 0.4 },
+    { nx: 0.78, ny: -0.52, z: 1.1, scale: 1.12, variant: 'crimson-white', rot: [-0.4, 0.6, 0.55], spin: [-0.14, 0.20, -0.09], bobAmp: 0.26, bobFreq: 0.44, phase: 2.1 },
+    { nx: -0.84, ny: -0.44, z: -2.4, scale: 0.88, variant: 'crimson-white', rot: [0.8, -0.4, 0.42], spin: [0.12, -0.18, 0.11], bobAmp: 0.22, bobFreq: 0.42, phase: 3.7 },
+    { nx: 0.82, ny: 0.54, z: -2.2, scale: 0.92, variant: 'navy-crimson', rot: [-0.6, 0.5, -0.48], spin: [-0.15, -0.16, 0.10], bobAmp: 0.22, bobFreq: 0.46, phase: 1.3 },
+    { nx: -0.54, ny: -0.76, z: -3.8, scale: 0.72, variant: 'navy-white', rot: [0.3, 0.9, 0.82], spin: [0.10, 0.14, -0.08], bobAmp: 0.18, bobFreq: 0.38, phase: 4.9 },
+    { nx: 0.56, ny: 0.76, z: -3.6, scale: 0.74, variant: 'crimson-white', rot: [-0.7, -0.3, -0.75], spin: [-0.11, 0.15, 0.07], bobAmp: 0.18, bobFreq: 0.40, phase: 5.4 }
+  ];
+
+  const capsules = capsuleSpecs.map((spec) => {
+    const mesh = buildCapsule(spec.variant);
+    mesh.rotation.set(spec.rot[0], spec.rot[1], spec.rot[2]);
+    scene.add(mesh);
+    return { ...spec, mesh };
+  });
+
+  /* ==========================================================================
+     6. Anatomically Sculpted Biconcave Red Blood Cells (Evans-Fung Profile)
+     ========================================================================== */
+  function createErythrocyteGeometry(radius = 0.58) {
+    const pts = [];
+    const steps = 26;
+    const c0 = 0.207;
+    const c1 = 2.003;
+    const c2 = -1.123;
+
+    // Lower surface from bottom center (r=0) outward to rim (r=1) — bottom-to-top winding for outward normals
+    for (let i = 0; i <= steps; i++) {
+      const rNorm = i / steps;
+      const r2 = rNorm * rNorm;
+      const root = Math.sqrt(Math.max(0, 1 - r2));
+      const yNorm = -0.5 * root * (c0 + c1 * r2 + c2 * r2 * r2);
+      pts.push(new THREE.Vector2(rNorm * radius, yNorm * radius));
+    }
+    // Upper surface from rim (r=1) inward to top center (r=0)
+    for (let i = steps - 1; i >= 0; i--) {
+      const rNorm = i / steps;
+      const r2 = rNorm * rNorm;
+      const root = Math.sqrt(Math.max(0, 1 - r2));
+      const yNorm = 0.5 * root * (c0 + c1 * r2 + c2 * r2 * r2);
+      pts.push(new THREE.Vector2(rNorm * radius, yNorm * radius));
+    }
+
+    const geo = new THREE.LatheGeometry(pts, 40);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const rbcGeo = createErythrocyteGeometry(0.56);
+  const rbcSpecs = [
+    { nx: -0.68, ny: 0.04, z: -0.6, scale: 0.96, rot: [0.95, 0.35, 0.2], spin: [0.14, 0.24, 0.12], bobAmp: 0.24, bobFreq: 0.52, phase: 0.9 },
+    { nx: 0.72, ny: 0.06, z: -0.9, scale: 0.92, rot: [1.15, -0.45, -0.3], spin: [-0.12, 0.22, -0.14], bobAmp: 0.24, bobFreq: 0.48, phase: 2.6 },
+    { nx: -0.90, ny: 0.24, z: -3.4, scale: 0.78, rot: [0.75, 0.85, 0.5], spin: [0.16, -0.18, 0.10], bobAmp: 0.20, bobFreq: 0.44, phase: 4.1 },
+    { nx: 0.90, ny: -0.22, z: -3.2, scale: 0.80, rot: [1.30, 0.25, -0.6], spin: [-0.15, -0.19, 0.11], bobAmp: 0.20, bobFreq: 0.46, phase: 5.2 },
+    { nx: -0.58, ny: 0.78, z: -4.2, scale: 0.68, rot: [0.85, -0.60, 0.4], spin: [0.12, 0.16, -0.09], bobAmp: 0.18, bobFreq: 0.39, phase: 1.8 },
+    { nx: 0.58, ny: -0.78, z: -4.0, scale: 0.70, rot: [1.05, 0.50, -0.4], spin: [-0.11, 0.18, 0.08], bobAmp: 0.18, bobFreq: 0.41, phase: 3.3 }
+  ];
+
+  const erythrocytes = rbcSpecs.map((spec) => {
+    const mesh = new THREE.Mesh(rbcGeo, matErythrocyte);
+    mesh.rotation.set(spec.rot[0], spec.rot[1], spec.rot[2]);
+    scene.add(mesh);
+    return { ...spec, mesh };
+  });
+
+  /* ==========================================================================
+     7. Translucent Optical Glass Micro-Droplets & Suspended Serum Bokeh Spheres
+     ========================================================================== */
+  const dropletGeo = new THREE.SphereGeometry(1, 24, 18);
+  const dropletSpecs = [
+    { nx: -0.58, ny: 0.34, z: 1.8, r: 0.24, glass: true, vy: 0.04, sway: 0.18, phase: 0.5 },
+    { nx: 0.62, ny: -0.26, z: 2.0, r: 0.22, glass: true, vy: 0.035, sway: 0.16, phase: 1.9 },
+    { nx: -0.88, ny: -0.10, z: 0.4, r: 0.28, glass: true, vy: 0.03, sway: 0.20, phase: 3.2 },
+    { nx: 0.86, ny: 0.26, z: 0.2, r: 0.26, glass: true, vy: 0.032, sway: 0.18, phase: 4.5 },
+    { nx: -0.66, ny: -0.66, z: -1.2, r: 0.18, glass: false, vy: 0.045, sway: 0.14, phase: 2.4 },
+    { nx: 0.68, ny: 0.68, z: -1.4, r: 0.19, glass: false, vy: 0.042, sway: 0.15, phase: 5.1 },
+    { nx: -0.46, ny: 0.62, z: -2.6, r: 0.15, glass: false, vy: 0.05, sway: 0.12, phase: 1.1 },
+    { nx: 0.48, ny: -0.64, z: -2.8, r: 0.16, glass: false, vy: 0.048, sway: 0.12, phase: 3.9 }
+  ];
+
+  const droplets = dropletSpecs.map((spec) => {
+    const mesh = new THREE.Mesh(dropletGeo, spec.glass ? matOpticalGlass : matSoftIceSphere);
+    mesh.scale.setScalar(spec.r);
+    scene.add(mesh);
+    return { ...spec, mesh };
+  });
+
+  // Instanced ambient micro-spheres drifting gently in studio depth
+  const MICRO_COUNT = 54;
+  const microGeo = new THREE.SphereGeometry(0.065, 12, 10);
+  const microInstanced = new THREE.InstancedMesh(microGeo, matSoftIceSphere, MICRO_COUNT);
+  const microData = [];
+  const dummy = new THREE.Object3D();
+
+  for (let i = 0; i < MICRO_COUNT; i++) {
+    // Keep most ambient micro-spheres gracefully outside the central text corridor
+    const side = i % 2 === 0 ? -1 : 1;
+    const nx = i < 42
+      ? side * (0.40 + Math.random() * 0.64)
+      : (Math.random() - 0.5) * 1.9;
+    microData.push({
+      nx,
+      ny: (Math.random() - 0.5) * 2.1,
+      z: -5.5 + Math.random() * 7.2,
+      scale: 0.45 + Math.random() * 1.05,
+      vy: 0.022 + Math.random() * 0.032,
+      swayAmp: 0.10 + Math.random() * 0.18,
+      swayFreq: 0.35 + Math.random() * 0.5,
+      phase: Math.random() * Math.PI * 2
+    });
+  }
+  scene.add(microInstanced);
+
+  /* ==========================================================================
+     8. Responsive Layout, Camera Parallax & Auth-State Synchronization
+     ========================================================================== */
+  let pointerTargetX = 0;
+  let pointerTargetY = 0;
+  let camCurX = 0;
+  let camCurY = 0;
+  let camCurZ = DEFAULT_CAM_Z;
+  let camTargetZ = DEFAULT_CAM_Z;
+  let speedMult = 1.0;
+  let targetSpeedMult = 1.0;
+  let simTime = 0;
+  let errorImpulse = 0;
+  let isMobileLayout = window.innerWidth <= 640;
+
+  window.addEventListener('pointermove', (e) => {
+    if (!finePointerQuery.matches || reducedMotionQuery.matches) return;
+    const nx = (e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+    const ny = (e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1;
+    pointerTargetX = nx * 0.68;
+    pointerTargetY = -ny * 0.42;
+  }, { passive: true });
+
+  window.addEventListener('pointerleave', () => {
+    pointerTargetX = 0;
+    pointerTargetY = 0;
+  });
+
+  window.addEventListener('kalinga:auth-state', (e) => {
+    const state = e.detail && e.detail.state;
+    if (state === 'verifying') {
+      targetSpeedMult = 1.55;
+      camTargetZ = 12.4;
+    } else if (state === 'privacy') {
+      targetSpeedMult = 0.42;
+      camTargetZ = 13.8;
+      pointerTargetX = 0;
+      pointerTargetY = 0;
+    } else if (state === 'unlocking') {
+      targetSpeedMult = 2.45;
+      camTargetZ = 8.8;
+      pointerTargetX = 0;
+      pointerTargetY = 0;
+    } else if (state === 'error') {
+      targetSpeedMult = 1.0;
+      camTargetZ = DEFAULT_CAM_Z;
+      errorImpulse = 0.45;
+    } else {
+      targetSpeedMult = 1.0;
+      camTargetZ = DEFAULT_CAM_Z;
+    }
+  });
 
   function updateResponsiveLayout() {
     const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
 
-    visibleHalfHeight = Math.tan(THREE.MathUtils.degToRad(FOV_DEG / 2)) * CAMERA_Z;
+    visibleHalfHeight = Math.tan(THREE.MathUtils.degToRad(FOV_DEG / 2)) * DEFAULT_CAM_Z;
     visibleHalfWidth = visibleHalfHeight * aspect;
 
     const pr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight, false);
-    pointsMaterial.uniforms.uPixelRatio.value = pr;
-    pointsMaterial.uniforms.uHalfWidth.value = visibleHalfWidth;
-    pointsMaterial.uniforms.uHalfHeight.value = visibleHalfHeight;
 
-    const isMobile = window.innerWidth <= 640;
-    helix.radius = isMobile ? 1.35 : 1.95;
-    helix.height = isMobile ? 15.0 : 18.0;
-    helix.tiltZ = isMobile ? -0.48 : -0.62;
-    linesMat.opacity = isMobile ? 0.09 : 0.13;
-    pointsMaterial.uniforms.uCenterClearX.value = isMobile ? 1.85 : 2.75;
+    isMobileLayout = window.innerWidth <= 640;
+    const helixScale = isMobileLayout ? 0.72 : 1.0;
+    helixPivot.scale.setScalar(helixScale);
+    helixPivot.rotation.z = isMobileLayout ? -0.44 : -0.58;
   }
 
-  function updateSimulation(elapsedSec, dt) {
-    let strandPtr = 0;
-    let bridgePtr = TOTAL_STRAND_NODES;
-    let linePtr = 0;
+  function updateSimulation(dt) {
+    const camEase = 1 - Math.exp(-3.8 * dt);
+    const zEase = 1 - Math.exp(-3.0 * dt);
+    const speedEase = 1 - Math.exp(-3.4 * dt);
 
-    // 1. Single Big Centered Slanted DNA Double Helix
-    const cosT = Math.cos(helix.tiltZ);
-    const sinT = Math.sin(helix.tiltZ);
-    const flowShift = elapsedSec * 0.42;
+    errorImpulse *= Math.exp(-8.0 * dt);
+    camCurX += (pointerTargetX + Math.sin(simTime * 28) * errorImpulse * 0.25 - camCurX) * camEase;
+    camCurY += (pointerTargetY - camCurY) * camEase;
+    camCurZ += (camTargetZ - camCurZ) * zEase;
+    speedMult += (targetSpeedMult - speedMult) * speedEase;
 
-    for (let p = 0; p < PAIRS_PER_HELIX; p++) {
-      const norm = ((p / PAIRS_PER_HELIX) + flowShift / helix.height) % 1;
-      const wrappedNorm = norm < 0 ? norm + 1 : norm;
-      const localY = (wrappedNorm - 0.5) * helix.height;
-      const angle = wrappedNorm * Math.PI * 3.8 + elapsedSec * helix.speed + helix.phaseOffset;
+    camera.position.set(camCurX, camCurY, camCurZ);
+    camera.lookAt(0, 0, -1.2);
 
-      const axLocal = Math.cos(angle) * helix.radius;
-      const az = Math.sin(angle) * helix.radius;
-      const ax = helix.baseX + axLocal * cosT - localY * sinT;
-      const ay = helix.baseY + axLocal * sinT + localY * cosT;
+    simTime += dt * speedMult;
+    const t = simTime;
 
-      const bxLocal = -axLocal;
-      const bz = -az;
-      const bx = helix.baseX + bxLocal * cosT - localY * sinT;
-      const by = helix.baseY + bxLocal * sinT + localY * cosT;
+    // 1. Sculpted 3D Double Helix slow studio rotation & organic buoyancy
+    helixSpinner.rotation.y = t * 0.34;
+    helixPivot.position.y = Math.sin(t * 0.42) * 0.26;
+    helixPivot.rotation.x = 0.12 + Math.cos(t * 0.31) * 0.04;
 
-      nodePulse[strandPtr] *= 0.92;
-      const pulseA = nodePulse[strandPtr];
-      positions[strandPtr * 3] = ax;
-      positions[strandPtr * 3 + 1] = ay;
-      positions[strandPtr * 3 + 2] = az;
-      strandNodePositions[strandPtr * 3] = ax;
-      strandNodePositions[strandPtr * 3 + 1] = ay;
-      strandNodePositions[strandPtr * 3 + 2] = az;
-      sizes[strandPtr] = 19.0 + pulseA * 9.5;
-      alphas[strandPtr] = Math.min(0.60, 0.34 + pulseA * 0.24);
-      strandPtr++;
+    // 2. Photorealistic Two-Tone Capsules
+    const mobileScale = isMobileLayout ? 0.68 : 1.0;
+    const flankSpread = isMobileLayout ? 1.08 : 1.0;
 
-      nodePulse[strandPtr] *= 0.92;
-      const pulseB = nodePulse[strandPtr];
-      positions[strandPtr * 3] = bx;
-      positions[strandPtr * 3 + 1] = by;
-      positions[strandPtr * 3 + 2] = bz;
-      strandNodePositions[strandPtr * 3] = bx;
-      strandNodePositions[strandPtr * 3 + 1] = by;
-      strandNodePositions[strandPtr * 3 + 2] = bz;
-      sizes[strandPtr] = (p % 3 === 1 ? 20.5 : 18.0) + pulseB * 9.5;
-      alphas[strandPtr] = Math.min(0.64, (p % 3 === 1 ? 0.36 : 0.32) + pulseB * 0.24);
-      strandPtr++;
-
-      for (let b = 0; b < BRIDGE_DOTS_PER_PAIR; b++) {
-        const t = (b + 1) / (BRIDGE_DOTS_PER_PAIR + 1);
-        positions[bridgePtr * 3] = ax + (bx - ax) * t;
-        positions[bridgePtr * 3 + 1] = ay + (by - ay) * t;
-        positions[bridgePtr * 3 + 2] = az + (bz - az) * t;
-        bridgePtr++;
-      }
-
-      linePositions[linePtr++] = ax;
-      linePositions[linePtr++] = ay;
-      linePositions[linePtr++] = az;
-      linePositions[linePtr++] = bx;
-      linePositions[linePtr++] = by;
-      linePositions[linePtr++] = bz;
+    for (let i = 0; i < capsules.length; i++) {
+      const c = capsules[i];
+      const depthFactor = (DEFAULT_CAM_Z - c.z) / DEFAULT_CAM_Z;
+      const x = c.nx * visibleHalfWidth * flankSpread * depthFactor + Math.cos(t * 0.34 + c.phase) * 0.18;
+      const y = c.ny * visibleHalfHeight * depthFactor + Math.sin(t * c.bobFreq + c.phase) * c.bobAmp;
+      c.mesh.position.set(x, y, c.z);
+      c.mesh.scale.setScalar(c.scale * mobileScale);
+      c.mesh.rotation.x = c.rot[0] + t * c.spin[0];
+      c.mesh.rotation.y = c.rot[1] + t * c.spin[1];
+      c.mesh.rotation.z = c.rot[2] + Math.sin(t * 0.38 + c.phase) * 0.18;
     }
 
-    // 2. Moving & Merging Dots into DNA nodes
-    for (let i = 0; i < MERGE_DOT_COUNT; i++) {
-      const dot = mergeDots[i];
-      dot.progress += dot.speed * dt;
-
-      if (dot.progress >= 1) {
-        nodePulse[dot.targetNode] = 1.0;
-        spawnMergeDot(dot, false);
-      }
-
-      const t = easeInOutCubic(dot.progress);
-      const targetIdx = dot.targetNode * 3;
-      const tx = strandNodePositions[targetIdx];
-      const ty = strandNodePositions[targetIdx + 1];
-      const tz = strandNodePositions[targetIdx + 2];
-
-      const arc = Math.sin(dot.progress * Math.PI) * dot.curveOffset;
-      const idx = mergeStartIdx + i;
-
-      positions[idx * 3] = dot.originX + (tx - dot.originX) * t + arc;
-      positions[idx * 3 + 1] = dot.originY + (ty - dot.originY) * t;
-      positions[idx * 3 + 2] = dot.originZ + (tz - dot.originZ) * t;
-
-      const birthFade = Math.min(1, dot.progress * 5);
-      const mergeFade = dot.progress > 0.78 ? 1 - (dot.progress - 0.78) / 0.22 : 1;
-      alphas[idx] = 0.32 * birthFade * mergeFade;
-      sizes[idx] = dot.baseSize * (0.65 + 0.45 * Math.sin(dot.progress * Math.PI));
+    // 3. Sculpted Biconcave Red Blood Cells
+    for (let i = 0; i < erythrocytes.length; i++) {
+      const cell = erythrocytes[i];
+      const depthFactor = (DEFAULT_CAM_Z - cell.z) / DEFAULT_CAM_Z;
+      const x = cell.nx * visibleHalfWidth * flankSpread * depthFactor + Math.sin(t * 0.30 + cell.phase) * 0.22;
+      const y = cell.ny * visibleHalfHeight * depthFactor + Math.cos(t * cell.bobFreq + cell.phase) * cell.bobAmp;
+      cell.mesh.position.set(x, y, cell.z);
+      cell.mesh.scale.setScalar(cell.scale * mobileScale);
+      cell.mesh.rotation.x = cell.rot[0] + t * cell.spin[0];
+      cell.mesh.rotation.y = cell.rot[1] + t * cell.spin[1];
+      cell.mesh.rotation.z = cell.rot[2] + t * cell.spin[2];
     }
 
-    // 3. Scattered Atoms across full viewport flanks
-    const isMobile = window.innerWidth <= 640;
-    const atomScaleFactor = isMobile ? 0.68 : 1.0;
-    let aDotIdx = atomStartIdx;
-    for (let aIdx = 0; aIdx < ATOM_COUNT; aIdx++) {
-      const atom = atoms[aIdx];
-      const ax = atom.nx * visibleHalfWidth + Math.sin(elapsedSec * 0.28 + atom.phase) * 0.24;
-      const ay = atom.ny * visibleHalfHeight + Math.cos(elapsedSec * 0.24 + atom.phase) * 0.26;
-      const az = atom.z;
-      const rad = atom.radius * atomScaleFactor;
+    // 4. Translucent Glass Micro-Droplets
+    for (let i = 0; i < droplets.length; i++) {
+      const d = droplets[i];
+      const depthFactor = (DEFAULT_CAM_Z - d.z) / DEFAULT_CAM_Z;
+      let ny = ((d.ny + t * d.vy + 1.15) % 2.30);
+      if (ny < 0) ny += 2.30;
+      ny -= 1.15;
 
-      positions[aDotIdx * 3] = ax;
-      positions[aDotIdx * 3 + 1] = ay;
-      positions[aDotIdx * 3 + 2] = az;
-      aDotIdx++;
-
-      const tilts = [atom.tiltA + elapsedSec * 0.08, atom.tiltB - elapsedSec * 0.08];
-      const tiltX = 0.45 + Math.sin(elapsedSec * 0.2 + atom.phase) * 0.15;
-
-      for (let o = 0; o < ORBITS_PER_ATOM; o++) {
-        const ringTilt = tilts[o];
-        for (let s = 0; s < SEGMENTS_PER_ORBIT; s++) {
-          const th1 = (s / SEGMENTS_PER_ORBIT) * Math.PI * 2;
-          const th2 = ((s + 1) / SEGMENTS_PER_ORBIT) * Math.PI * 2;
-          const p1 = orbitPoint3D(rad, th1, ringTilt, tiltX);
-          const p2 = orbitPoint3D(rad, th2, ringTilt, tiltX);
-          linePositions[linePtr++] = ax + p1[0];
-          linePositions[linePtr++] = ay + p1[1];
-          linePositions[linePtr++] = az + p1[2];
-          linePositions[linePtr++] = ax + p2[0];
-          linePositions[linePtr++] = ay + p2[1];
-          linePositions[linePtr++] = az + p2[2];
-        }
-      }
-
-      for (let e = 0; e < ELECTRONS_PER_ATOM; e++) {
-        const o = e % ORBITS_PER_ATOM;
-        const theta = elapsedSec * atom.speed * (o === 0 ? 1 : -1.1) + atom.phase + e * (Math.PI * 0.5);
-        const ep = orbitPoint3D(rad, theta, tilts[o], tiltX);
-        positions[aDotIdx * 3] = ax + ep[0];
-        positions[aDotIdx * 3 + 1] = ay + ep[1];
-        positions[aDotIdx * 3 + 2] = az + ep[2];
-        aDotIdx++;
-      }
+      const x = d.nx * visibleHalfWidth * flankSpread * depthFactor + Math.sin(t * 0.55 + d.phase) * d.sway;
+      const y = ny * visibleHalfHeight * depthFactor;
+      d.mesh.position.set(x, y, d.z);
+      d.mesh.scale.setScalar(d.r * mobileScale);
     }
 
-    // 4. Scattered Molecules across full viewport flanks & corners
-    let mDotIdx = moleculeStartIdx;
-    const tempMolWorld = [];
-    for (let mIdx = 0; mIdx < MOLECULE_COUNT; mIdx++) {
-      const mol = molecules[mIdx];
-      const mx = mol.nx * visibleHalfWidth + Math.cos(elapsedSec * 0.22 + mol.phase) * 0.22;
-      const my = mol.ny * visibleHalfHeight + Math.sin(elapsedSec * 0.26 + mol.phase) * 0.24;
-      const mz = mol.z;
-      const sc = mol.scale * atomScaleFactor;
+    // 5. Suspended Micro-Spheres
+    for (let i = 0; i < MICRO_COUNT; i++) {
+      const m = microData[i];
+      const depthFactor = (DEFAULT_CAM_Z - m.z) / DEFAULT_CAM_Z;
+      let ny = ((m.ny + t * m.vy + 1.15) % 2.30);
+      if (ny < 0) ny += 2.30;
+      ny -= 1.15;
 
-      const ry = elapsedSec * mol.rotSpeedY + mol.phase;
-      const rz = elapsedSec * mol.rotSpeedZ + mol.phase * 0.5;
-      const cy = Math.cos(ry);
-      const sy = Math.sin(ry);
-      const cz = Math.cos(rz);
-      const sz = Math.sin(rz);
-
-      tempMolWorld.length = 0;
-      for (let n = 0; n < NODES_PER_MOLECULE; n++) {
-        const src = mol.nodes[n];
-        const lx = src[0] * sc;
-        const ly = src[1] * sc;
-        const lz = src[2] * sc;
-
-        const x1 = lx * cy + lz * sy;
-        const z1 = -lx * sy + lz * cy;
-        const x2 = x1 * cz - ly * sz;
-        const y2 = x1 * sz + ly * cz;
-
-        const wx = mx + x2;
-        const wy = my + y2;
-        const wz = mz + z1;
-
-        tempMolWorld.push([wx, wy, wz]);
-        positions[mDotIdx * 3] = wx;
-        positions[mDotIdx * 3 + 1] = wy;
-        positions[mDotIdx * 3 + 2] = wz;
-        mDotIdx++;
-      }
-
-      for (let b = 0; b < BONDS_PER_MOLECULE; b++) {
-        const [iA, iB] = mol.bonds[b];
-        const pA = tempMolWorld[iA];
-        const pB = tempMolWorld[iB];
-        linePositions[linePtr++] = pA[0];
-        linePositions[linePtr++] = pA[1];
-        linePositions[linePtr++] = pA[2];
-        linePositions[linePtr++] = pB[0];
-        linePositions[linePtr++] = pB[1];
-        linePositions[linePtr++] = pB[2];
-      }
+      const x = m.nx * visibleHalfWidth * depthFactor + Math.sin(t * m.swayFreq + m.phase) * m.swayAmp;
+      const y = ny * visibleHalfHeight * depthFactor;
+      dummy.position.set(x, y, m.z);
+      dummy.scale.setScalar(m.scale * mobileScale);
+      dummy.updateMatrix();
+      microInstanced.setMatrixAt(i, dummy.matrix);
     }
+    microInstanced.instanceMatrix.needsUpdate = true;
 
-    // 5. Tiny Scattered Ambient Particles across entire viewport width & height
-    for (let i = 0; i < TINY_PARTICLE_COUNT; i++) {
-      const p = tinyParticles[i];
-      const idx = tinyStartIdx + i;
-
-      let ny = ((p.normY + elapsedSec * p.vy + 1.05) % 2.10);
-      if (ny < 0) ny += 2.10;
-      ny -= 1.05;
-
-      let nx = ((p.normX + elapsedSec * p.vx + 1.05) % 2.10);
-      if (nx < 0) nx += 2.10;
-      nx -= 1.05;
-
-      const x = nx * visibleHalfWidth + Math.sin(elapsedSec * p.swayFreq + p.phase) * p.swayAmp;
-      const y = ny * visibleHalfHeight;
-
-      positions[idx * 3] = x;
-      positions[idx * 3 + 1] = y;
-      positions[idx * 3 + 2] = p.z;
-    }
-
-    posAttr.needsUpdate = true;
-    sizeAttr.needsUpdate = true;
-    alphaAttr.needsUpdate = true;
-    linePosAttr.needsUpdate = true;
+    // Gentle studio key light breath for subtle shifting specular highlights
+    keyLight.position.x = 6.5 + Math.sin(t * 0.25) * 1.4;
+    keyLight.position.y = 9.5 + Math.cos(t * 0.22) * 0.9;
   }
 
   updateResponsiveLayout();
 
   let rafId = null;
   let lastTime = performance.now();
-  let elapsed = 0;
 
   function renderSingleFrame() {
-    updateSimulation(elapsed, 0.016);
+    updateSimulation(0.016);
     renderer.render(scene, camera);
   }
 
@@ -693,12 +624,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.m
       rafId = null;
       return;
     }
-
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    elapsed += dt;
-
-    updateSimulation(elapsed, dt);
+    updateSimulation(dt);
     renderer.render(scene, camera);
     rafId = window.requestAnimationFrame(tick);
   }
@@ -724,7 +652,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.m
   window.addEventListener('resize', () => {
     updateResponsiveLayout();
     if (reducedMotionQuery.matches) {
-      renderer.render(scene, camera);
+      renderSingleFrame();
     }
   });
 

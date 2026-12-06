@@ -29,9 +29,10 @@ function clearSession() {
   }
 }
 
-// ---- Auth guard: bounce back to login if there is no valid session ----
+// ---- Auth guard: bounce back to login if there is no valid session or privacy consent ----
 const session = getSession();
-if (!session || !session.role) {
+if (!session || !session.role || !session.privacyAcceptedAt) {
+  clearSession();
   window.location.href = '/index.html';
 }
 

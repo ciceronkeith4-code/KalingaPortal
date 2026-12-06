@@ -13,12 +13,17 @@
   <link rel="stylesheet" href="/shared/css/styles.css">
   <link rel="stylesheet" href="/auth/login-bg-dna.css">
   <link rel="stylesheet" href="/auth/intro.css">
+  <link rel="stylesheet" href="/auth/privacy-motion.css">
   <script>
     (function () {
       try {
         var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         var hasSession = false;
-        try { hasSession = !!sessionStorage.getItem('kalinga_session'); } catch (e) {}
+        try {
+          var rawSession = sessionStorage.getItem('kalinga_session');
+          var parsedSession = rawSession ? JSON.parse(rawSession) : null;
+          hasSession = !!(parsedSession && parsedSession.role && parsedSession.privacyAcceptedAt);
+        } catch (e) {}
         if (!reduced && !hasSession) {
           document.documentElement.classList.add('has-anime-intro');
         }
@@ -155,6 +160,88 @@
       </div>
     </main>
 
+  </div>
+
+  <!-- Pure White Transition Stage (Activated immediately on valid Login) -->
+  <div id="auth-white-stage" class="auth-white-stage" aria-hidden="true"></div>
+
+  <!-- Mandatory Data Privacy Notice Modal (Shown on Every Login for Residents, Staff & Admin) -->
+  <dialog id="privacy-dialog" class="privacy-dialog" closedby="closerequest" aria-labelledby="privacy-dialog-title" aria-describedby="privacy-dialog-subtitle">
+    <header class="privacy-head">
+      <div class="privacy-brand-row">
+        <img src="/assets/kalinga-logo.png" alt="" class="privacy-brand-logo" width="26" height="26">
+        <span class="privacy-brand-name">Barangay 386 Health Center &middot; LINKod Portal</span>
+      </div>
+      <h1 id="privacy-dialog-title" class="privacy-title">Data Privacy Notice</h1>
+      <p id="privacy-dialog-subtitle" class="privacy-subtitle">Republic Act No. 10173 (Data Privacy Act of 2012)</p>
+      <div class="privacy-meta">
+        <span class="privacy-account-name" id="privacy-account-name">Verified User</span>
+        <span class="privacy-role-text" id="privacy-role-chip">Resident</span>
+      </div>
+    </header>
+
+    <div class="privacy-body">
+      <p class="privacy-intro">
+        Barangay 386 Health Center protects your personal and health information in accordance with the Data Privacy Act of 2012 and its Implementing Rules and Regulations.
+      </p>
+
+      <dl class="privacy-terms">
+        <div class="privacy-term">
+          <dt>Information processed</dt>
+          <dd>Personal details (full name, age, sex, address, contact and emergency contact details), portal sign-in history, allergies, prescriptions, and barangay health event records.</dd>
+        </div>
+
+        <div class="privacy-term">
+          <dt>Purpose of use</dt>
+          <dd>Records are used strictly for barangay healthcare delivery, dispensary medication tracking, health event scheduling, and official Barangay 386 Health Center administration.</dd>
+        </div>
+
+        <div class="privacy-term">
+          <dt>Confidentiality</dt>
+          <dd>Access is limited to authorized Barangay 386 personnel and the individual account holder. Unauthorized copying, sharing, disclosure, or alteration of records is prohibited.</dd>
+        </div>
+
+        <div class="privacy-term">
+          <dt>Your rights</dt>
+          <dd>You may access your records, request corrections for inaccurate details, or raise privacy concerns directly with the Barangay 386 Health Center Desk.</dd>
+        </div>
+
+        <div class="privacy-term privacy-term--role" id="privacy-role-notice">
+          <dt id="privacy-role-notice-title">Account responsibility</dt>
+          <dd id="privacy-role-notice-body">Always sign out after viewing your health records, especially on shared devices.</dd>
+        </div>
+      </dl>
+    </div>
+
+    <footer class="privacy-foot">
+      <label class="privacy-consent-check" for="privacy-agree-checkbox">
+        <input type="checkbox" id="privacy-agree-checkbox" autofocus>
+        <span>I have read and agree to the Data Privacy Notice (R.A. 10173) for this session.</span>
+      </label>
+
+      <div class="privacy-actions">
+        <button type="button" id="privacy-decline-btn" class="privacy-btn-decline">Cancel</button>
+        <button type="button" id="privacy-agree-btn" class="privacy-btn-agree" disabled>Agree and continue</button>
+      </div>
+    </footer>
+  </dialog>
+
+  <!-- Minimal Pure-White Portal Entry Overlay -->
+  <div id="auth-unlock-overlay" class="auth-unlock-overlay" hidden aria-live="polite" role="status">
+    <div class="auth-unlock-inner">
+      <div class="unlock-mark" aria-hidden="true">
+        <svg class="unlock-ring-svg" viewBox="0 0 72 72" width="72" height="72">
+          <circle class="unlock-ring-track" cx="36" cy="36" r="32"></circle>
+          <circle class="unlock-ring-arc" cx="36" cy="36" r="32"></circle>
+        </svg>
+        <img src="/assets/kalinga-logo.png" alt="" class="unlock-logo-img" width="44" height="44">
+        <svg class="unlock-check-svg" viewBox="0 0 24 24" width="24" height="24">
+          <path class="unlock-check-path" d="M5.5 12.5l4.2 4.2L18.5 7.8"></path>
+        </svg>
+      </div>
+      <div class="unlock-user-name" id="unlock-user-name">LINKod User</div>
+      <p class="unlock-status-text" id="unlock-status-text">Signing in...</p>
+    </div>
   </div>
 
   <script src="/shared/js/anime.umd.min.js"></script>

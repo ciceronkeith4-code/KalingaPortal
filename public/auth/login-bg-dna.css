@@ -1,7 +1,7 @@
 /* ==========================================================================
-   LoginBackgroundDNA - Clean Three.js DNA, Chromosomes & Particles Layer
-   Barangay 603 Kalinga Portal
-   Purely decorative WebGL backdrop; non-interactive; keeps login UI crisp.
+   LoginBackground3D - Photorealistic PBR Three.js Medical Studio Backdrop
+   Barangay 386 LINKod Health Portal
+   Purely decorative WebGL studio backdrop; keeps the white center login crisp.
    ========================================================================== */
 
 .bg-dna-container {
@@ -13,7 +13,7 @@
   overflow: hidden;
   z-index: 1;
   opacity: 0;
-  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.9s cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .bg-dna-container.is-ready {
@@ -26,14 +26,14 @@
   height: 100%;
 }
 
-/* Balanced center veil so login headline, labels, and boxes stay dominant and sharp */
+/* Soft studio center vignette so the clean white login form always reads sharply */
 .bg-dna-center-mask {
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    ellipse 460px 430px at 50% 50%,
-    rgba(255, 255, 255, 0.72) 0%,
-    rgba(255, 255, 255, 0.42) 55%,
+    ellipse 480px 440px at 50% 50%,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(255, 255, 255, 0.56) 52%,
     rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;
@@ -42,9 +42,9 @@
 @media (max-width: 640px) {
   .bg-dna-center-mask {
     background: radial-gradient(
-      ellipse 340px 420px at 50% 50%,
-      rgba(255, 255, 255, 0.78) 0%,
-      rgba(255, 255, 255, 0.48) 58%,
+      ellipse 340px 430px at 50% 50%,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(255, 255, 255, 0.58) 56%,
       rgba(255, 255, 255, 0) 100%
     );
   }
@@ -52,7 +52,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bg-dna-container {
-    opacity: 0.65;
+    opacity: 0.72;
     transition: none;
   }
 }
