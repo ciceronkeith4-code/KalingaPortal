@@ -21,7 +21,7 @@ function renderDashboardStats() {
   if (archivedEl) archivedEl.textContent = patients.filter((p) => p.archived).length;
   if (apptEl) apptEl.textContent = EventStore.getUpcoming(todayStr).length;
 }
-
+  
 let patientsActiveTab = 'active';
 
 const INACTIVE_AFTER_MONTHS = 6;
@@ -309,26 +309,27 @@ function openPatientSummary(patientId) {
 }
 
 function openAddPatientForm() {
-  const form = document.getElementById('patient-form');
-  const nameField = document.getElementById('patient-name');
-  const ageField = document.getElementById('patient-age');
-  const addressField = document.getElementById('patient-address');
-  const usernameField = document.getElementById('patient-username');
-  const passwordField = document.getElementById('patient-password');
+  const form = document.getElementById('patient-form'); 
   const errorEl = document.getElementById('patient-form-error');
   if (!form) return;
 
+  form.reset(); // clears every field at once
   errorEl.hidden = true;
   errorEl.textContent = '';
 
-  nameField.value = '';
-  ageField.value = '';
-  addressField.value = '';
-  usernameField.value = '';
-  passwordField.value = '';
+  // Birthdate can't be in the future
+  const now = new Date();
+  document.getElementById('patient-birthdate').max =
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  // Grey out the emergency address when "Same as resident's address" is ticked
+  const ecSame = document.getElementById('patient-ec-same');
+  const ecAddress = document.getElementById('patient-ec-address');
+  ecAddress.disabled = false;
+  ecSame.onchange = () => { ecAddress.disabled = ecSame.checked; };
 
   form.hidden = false;
-  nameField.focus();
+  document.getElementById('patient-name').focus();
 }
 
 function closeAddPatientForm() {
@@ -764,8 +765,7 @@ document.addEventListener('DOMContentLoaded', () => {
       errorEl.hidden = true;
 
       const name = document.getElementById('patient-name').value.trim();
-      const age = document.getElementById('patient-age').value;
-      const address = document.getElementById('patient-address').value.trim();
+      const address = document.getElementById('patient-address').value.trim(); 
       const username = document.getElementById('patient-username').value.trim();
       const password = document.getElementById('patient-password').value;
 
@@ -775,13 +775,35 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      const result = PatientStore.create({ username, password, name, age, address });
+      const result = PatientStore.create({ username, password, name, address });
       if (!result.ok) {
         errorEl.textContent = result.error || 'Something went wrong.';
         errorEl.hidden = false;
         return;
       }
 
+      // Save the rest of the My Details info on the new account
+      const val = (id) => document.getElementById(id).value.trim();
+      const ecSame = document.getElementById('patient-ec-same').checked;
+      PatientStore.updateDetails(result.patient.id, {
+        birthdate: val('patient-birthdate'),
+        sex: val('patient-sex'),
+        civilStatus: val('patient-civil-status'),
+        contactNumber: val('patient-contact'),
+        bloodType: val('patient-blood-type'),
+        heightCm: val('patient-height') ? Number(val('patient-height')) : null,
+        weightKg: val('patient-weight') ? Number(val('patient-weight')) : null,
+        allergies: splitList(val('patient-allergies')),
+        conditions: splitList(val('patient-conditions')),
+        maintenanceMeds: splitList(val('patient-meds')),
+        emergencyContact: {
+          name: val('patient-ec-name'),
+          relationship: val('patient-ec-relationship'),
+          contactNumber: val('patient-ec-contact'),
+          sameAsResident: ecSame,
+          address: ecSame ? '' : val('patient-ec-address')
+        }
+      });
       closeAddPatientForm();
       const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
       renderPatientsTable(curSearch);
