@@ -438,65 +438,11 @@ function renderDetails() {
   ]));
 }
 
-function initPrivacyConsent() {
-  const dialog = document.getElementById('privacy-consent-dialog');
-  const checkbox = document.getElementById('privacy-consent-checkbox');
-  const acceptBtn = document.getElementById('privacy-accept-btn');
-  const declineBtn = document.getElementById('privacy-decline-btn');
-  if (!dialog || !checkbox || !acceptBtn || !declineBtn) return;
-
-  const patient = getMyPatient();
-  const username = ((session && session.username) || (patient && patient.username) || '').toLowerCase();
-  const isBetaTester = username === 'user.linkod';
-
-  // Beta test user (user.linkod) always sees the Data Privacy Act notice on load;
-  // other residents see it until they have accepted once.
-  if (!isBetaTester && patient && patient.privacyAccepted) {
-    document.documentElement.classList.remove('privacy-gate-pending');
-    return;
-  }
-
-  document.documentElement.classList.add('privacy-gate-pending');
-  checkbox.checked = false;
-  acceptBtn.disabled = true;
-
-  checkbox.addEventListener('change', () => {
-    acceptBtn.disabled = !checkbox.checked;
-  });
-
-  // Require explicit checkbox acceptance; block Esc/cancel dismissal.
-  dialog.addEventListener('cancel', (e) => {
-    e.preventDefault();
-  });
-
-  acceptBtn.addEventListener('click', () => {
-    if (!checkbox.checked) return;
-    if (!isBetaTester && patient && typeof PatientStore !== 'undefined' && PatientStore.acceptPrivacy) {
-      PatientStore.acceptPrivacy(patient.id);
-    }
-    document.documentElement.classList.remove('privacy-gate-pending');
-    dialog.close();
-    if (typeof showToast === 'function') {
-      showToast('Data Privacy Notice accepted.');
-    }
-  });
-
-  declineBtn.addEventListener('click', () => {
-    if (typeof clearSession === 'function') clearSession();
-    window.location.href = '/index.html';
-  });
-
-  if (typeof dialog.showModal === 'function') {
-    dialog.showModal();
-  }
-}
-
 document.addEventListener('DOMContentLoaded', () => {
   renderDashboardStats();
   renderPrescriptions();
   renderSchedule();
   renderDetails();
-  initPrivacyConsent();
 
   if (typeof KalingaCalendar !== 'undefined') {
     KalingaCalendar.init({

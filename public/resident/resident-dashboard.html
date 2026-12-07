@@ -11,28 +11,6 @@
 <link rel="shortcut icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/assets/favicon.png">
 <link rel="stylesheet" href="/shared/css/dashboard.css">
-<script>
-  (function () {
-    try {
-      var s = JSON.parse(sessionStorage.getItem('kalinga_session') || 'null');
-      if (!s || s.role !== 'resident') return;
-      var isBeta = (s.username || '').toLowerCase() === 'user.linkod';
-      if (isBeta) {
-        document.documentElement.classList.add('privacy-gate-pending');
-        return;
-      }
-      var patients = JSON.parse(localStorage.getItem('kalinga_patients') || '[]');
-      var me = Array.isArray(patients)
-        ? patients.find(function (p) { return p && (p.id === s.patientId || p.username === s.username); })
-        : null;
-      if (!me || !me.privacyAccepted) {
-        document.documentElement.classList.add('privacy-gate-pending');
-      }
-    } catch (e) {
-      document.documentElement.classList.add('privacy-gate-pending');
-    }
-  })();
-</script>
 </head>
 <body>
 <div class="app">
@@ -468,51 +446,6 @@
 
   </main>
 </div>
-
-<dialog id="privacy-consent-dialog" class="privacy-dialog" closedby="none" aria-labelledby="privacy-dialog-title">
-  <div class="privacy-dialog-header">
-    <div class="privacy-dialog-icon" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-        <path d="m9 12 2 2 4-4"></path>
-      </svg>
-    </div>
-    <div class="privacy-dialog-heading-group">
-      <h1 id="privacy-dialog-title">Data Privacy Notice</h1>
-      <p class="privacy-dialog-law">Barangay 386 Health Center &middot; Republic Act No. 10173</p>
-    </div>
-  </div>
-
-  <div class="privacy-dialog-body">
-    <p>
-      Under the <strong>Data Privacy Act of 2012 (RA 10173)</strong>, Barangay 386 Health Center respects your right to privacy and protects all personal and health records stored in the LINKod Portal.
-    </p>
-    <ul class="privacy-points">
-      <li>
-        <strong>Information kept on file:</strong> Your name, birthdate, home address, contact number, medical history, and prescriptions recorded by our clinic staff.
-      </li>
-      <li>
-        <strong>Purpose:</strong> Used only to manage your barangay health records, show your prescriptions, and share health center event updates.
-      </li>
-      <li>
-        <strong>Confidentiality:</strong> Your personal information is strictly confidential and will not be shared, sold, or disclosed to anyone outside authorized Barangay 386 Health Center staff, unless required by law.
-      </li>
-    </ul>
-    <p class="privacy-dialog-note">
-      You may visit the Barangay 386 Health Center anytime to review or request corrections to your information.
-    </p>
-
-    <label class="privacy-check-box" for="privacy-consent-checkbox">
-      <input type="checkbox" id="privacy-consent-checkbox" autofocus>
-      <span>I have read and understood this Data Privacy Notice, and I agree that Barangay 386 Health Center may keep and use my personal information for my health records.</span>
-    </label>
-  </div>
-
-  <div class="privacy-dialog-actions">
-    <button type="button" id="privacy-decline-btn" class="ghost-btn">Decline and log out</button>
-    <button type="button" id="privacy-accept-btn" class="primary-btn" disabled>Accept and continue</button>
-  </div>
-</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 

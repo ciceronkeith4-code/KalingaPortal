@@ -320,6 +320,9 @@ function finalizeLoginWithAnimation(auth) {
 
   if (auth.role === 'resident' && auth.patientId && typeof PatientStore !== 'undefined') {
     PatientStore.recordLogin(auth.patientId);
+    if (typeof PatientStore.acceptPrivacy === 'function') {
+      PatientStore.acceptPrivacy(auth.patientId);
+    }
   }
   setSession(auth.username, auth.role, auth.name, auth.patientId, acceptedAt);
 
