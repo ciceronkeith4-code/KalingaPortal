@@ -14,7 +14,10 @@ function renderDashboardStats() {
   const patient = getMyPatient();
   const rxEl = document.getElementById('stat-my-prescriptions');
   const apptEl = document.getElementById('stat-upcoming-appointments');
-  if (rxEl) rxEl.textContent = patient ? patient.prescriptions.length : 0;
+  const rxCount = patient
+    ? (patient.prescriptions || []).filter((rx) => Array.isArray(rx.medicines)).length
+    : 0;
+  if (rxEl) rxEl.textContent = rxCount;
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   if (apptEl) apptEl.textContent = EventStore.getUpcoming(todayStr).length;
@@ -30,7 +33,10 @@ function makeEl(tag, className, text) {
 
 // "2026-11-20" -> "Nov 20, 2026"
 function formatRxDate(isoDate) {
-  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!isoDate || typeof isoDate !== 'string') return 'Unknown date';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const [y, m, d] = parts;
   return new Date(y, m - 1, d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -127,7 +133,10 @@ let olderShownCount = OLDER_PAGE_SIZE;
 
 // "2026-11-20" -> "NOVEMBER 2026"
 function formatRxMonth(isoDate) {
-  const [y, m] = isoDate.split('-').map(Number);
+  if (!isoDate || typeof isoDate !== 'string') return 'RECORDS';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length < 2 || parts.some(Number.isNaN)) return isoDate;
+  const [y, m] = parts;
   return new Date(y, m - 1, 1).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }).toUpperCase();
 }
 
@@ -330,6 +339,61 @@ function renderSchedule() {
     list.appendChild(card);
   });
 
+  // Populate the Events Table List view (shown when toggled from Calendar)
+  const tbody = document.getElementById('schedule-table-body');
+  if (tbody) {
+    const all = EventStore.getAll();
+    const upcoming = all.filter((ev) => ev.date >= today);
+    const past = all.filter((ev) => ev.date < today).reverse();
+    const tableEntries = upcoming.concat(past);
+
+    tbody.innerHTML = '';
+    if (tableEntries.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 5;
+      td.className = 'table-empty-val';
+      td.textContent = 'No events yet.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    } else {
+      tableEntries.forEach((ev) => {
+        const tr = document.createElement('tr');
+        tr.className = 'patient-row-clickable' + (ev.date < today ? ' event-row--past' : '');
+        tr.tabIndex = 0;
+        tr.title = 'Click to view event details';
+        tr.addEventListener('click', () => {
+          if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+        });
+        tr.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+          }
+        });
+        const time = ev.endTime
+          ? `${formatTime12(ev.startTime)} – ${formatTime12(ev.endTime)}`
+          : formatTime12(ev.startTime);
+        const cells = [
+          ['col-date', 'Date', ev.date],
+          ['col-time', 'Time', time],
+          ['col-reason', 'Event', ev.title],
+          ['col-location', 'Location', ev.location],
+          ['col-audience', 'Who should attend', ev.audience || '-']
+        ];
+        cells.forEach(([className, label, text]) => {
+          const td = document.createElement('td');
+          td.className = className;
+          td.dataset.label = label;
+          td.textContent = text;
+          td.title = text;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+  }
+
   if (typeof KalingaCalendar !== 'undefined' && KalingaCalendar.container) {
     KalingaCalendar.render();
   }
@@ -337,7 +401,10 @@ function renderSchedule() {
 
 // "1992-03-12" -> "March 12, 1992"
 function formatLongDate(isoDate) {
-  const [y, m, d] = isoDate.split('-').map(Number);
+  if (!isoDate || typeof isoDate !== 'string') return '';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const [y, m, d] = parts;
   return new Date(y, m - 1, d).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 

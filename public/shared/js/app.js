@@ -29,11 +29,71 @@ function clearSession() {
   }
 }
 
-// ---- Auth guard: bounce back to login if there is no valid session or privacy consent ----
-const session = getSession();
-if (!session || !session.role || !session.privacyAcceptedAt) {
-  clearSession();
-  window.location.href = '/index.html';
+function dashboardUrlForRole(role) {
+  if (role === 'admin') return '/admin/admin-dashboard.html';
+  if (role === 'staff') return '/staff/staff-dashboard.html';
+  return '/resident/resident-dashboard.html';
+}
+
+function getExpectedPageRole() {
+  const p = (window.location.pathname || '').toLowerCase();
+  if (p.includes('/admin/')) return 'admin';
+  if (p.includes('/staff/')) return 'staff';
+  if (p.includes('/resident/')) return 'resident';
+  return null;
+}
+
+function enforceSessionAndRole() {
+  const current = getSession();
+  if (!current || !current.role || !current.privacyAcceptedAt) {
+    clearSession();
+    window.location.replace('/index.html');
+    return null;
+  }
+  const expectedRole = getExpectedPageRole();
+  if (expectedRole && current.role !== expectedRole) {
+    window.location.replace(dashboardUrlForRole(current.role));
+    return null;
+  }
+  return current;
+}
+
+// ---- Auth & Role guard: bounce back to login or user's authorized workspace ----
+const session = enforceSessionAndRole();
+
+// Re-verify session when restored from browser back-forward cache (e.g. Back after Logout)
+window.addEventListener('pageshow', () => {
+  enforceSessionAndRole();
+});
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatTime12Shared(hhmm) {
+  if (!hhmm || typeof hhmm !== 'string' || !hhmm.includes(':')) return '';
+  const [h, m] = hhmm.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+function formatLongDateShared(isoDate) {
+  if (!isoDate || typeof isoDate !== 'string') return 'TBD';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const [y, m, d] = parts;
+  return new Date(y, m - 1, d).toLocaleDateString('en-PH', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric'
+  });
 }
 
 // Icon-only table row action button. The icon itself comes from the
@@ -220,17 +280,21 @@ function confirmDialog({ title, message, confirmLabel, cancelLabel, danger }) {
  * Patient Information Modal
  * Displays comprehensive patient details, prescriptions history, and consultation schedule.
  */
-function showPatientDetailsModal(patient) {
-  if (!patient) return;
+function showPatientDetailsModal(patientInput) {
+  if (!patientInput) return;
+  const patient = (typeof PatientStore !== 'undefined' && patientInput.id && PatientStore.getById(patientInput.id))
+    || patientInput;
   const existing = document.getElementById('patient-details-modal');
   if (existing) existing.remove();
 
-  const prescriptions = (typeof PatientStore !== 'undefined' && PatientStore.getPrescriptions)
-    ? PatientStore.getPrescriptions(patient.username)
-    : (patient.prescriptions || []);
-  const schedule = (typeof PatientStore !== 'undefined' && PatientStore.getSchedule)
-    ? PatientStore.getSchedule(patient.username)
-    : (patient.schedule || []);
+  const previouslyFocused = document.activeElement;
+  const prescriptions = Array.isArray(patient.prescriptions) ? patient.prescriptions : [];
+  const d = patient.details || {};
+  const ec = d.emergencyContact || {};
+  const computedAge = (typeof calcAge === 'function' && d.birthdate) ? calcAge(d.birthdate) : null;
+  const displayAge = computedAge !== null
+    ? `${computedAge} years old`
+    : (patient.age ? `${patient.age} years old` : 'Not specified');
 
   const overlay = document.createElement('div');
   overlay.id = 'patient-details-modal';
@@ -240,6 +304,7 @@ function showPatientDetailsModal(patient) {
   modal.className = 'patient-modal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'patient-modal-heading');
 
   // Header
   const header = document.createElement('div');
@@ -255,6 +320,7 @@ function showPatientDetailsModal(patient) {
   const nameGroup = document.createElement('div');
   nameGroup.className = 'patient-modal-name-group';
   const nameHeading = document.createElement('h2');
+  nameHeading.id = 'patient-modal-heading';
   nameHeading.className = 'patient-modal-name';
   nameHeading.textContent = patient.name || patient.username;
 
@@ -277,6 +343,7 @@ function showPatientDetailsModal(patient) {
   userBlock.appendChild(nameGroup);
 
   const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
   closeBtn.className = 'modal-close-btn';
   closeBtn.setAttribute('aria-label', 'Close');
   closeBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
@@ -290,16 +357,30 @@ function showPatientDetailsModal(patient) {
   const grid = document.createElement('div');
   grid.className = 'patient-details-grid';
 
+  const heightWeight = (d.heightCm || d.weightKg)
+    ? `${d.heightCm ? d.heightCm + ' cm' : '-'} / ${d.weightKg ? d.weightKg + ' kg' : '-'}`
+    : 'Not recorded';
+  const ecSummary = ec.name
+    ? `${ec.name}${ec.relationship ? ' (' + ec.relationship + ')' : ''}${ec.contactNumber ? ' · ' + ec.contactNumber : ''}`
+    : 'Not recorded';
+
   const fields = [
     { label: 'Username', value: patient.username || '-' },
-    { label: 'Age', value: patient.age ? `${patient.age} years old` : 'Not specified' },
-    { label: 'Barangay Address', value: patient.address || 'Not specified' },
-    { label: 'System ID', value: patient.id || '-' }
+    { label: 'Age / Sex', value: d.sex ? `${displayAge} · ${d.sex}` : displayAge },
+    { label: 'Birthdate', value: d.birthdate || 'Not recorded' },
+    { label: 'Contact Number', value: d.contactNumber || 'Not recorded' },
+    { label: 'Barangay Address', value: patient.address || 'Not specified', full: true },
+    { label: 'Blood Type', value: d.bloodType || 'Unknown' },
+    { label: 'Height / Weight', value: heightWeight },
+    { label: 'Allergies', value: (d.allergies && d.allergies.length) ? d.allergies.join(', ') : 'None recorded', full: true },
+    { label: 'Existing Conditions', value: (d.conditions && d.conditions.length) ? d.conditions.join(', ') : 'None recorded', full: true },
+    { label: 'Maintenance Medicines', value: (d.maintenanceMeds && d.maintenanceMeds.length) ? d.maintenanceMeds.join(', ') : 'None recorded', full: true },
+    { label: 'Emergency Contact', value: ecSummary, full: true }
   ];
 
   fields.forEach(f => {
     const box = document.createElement('div');
-    box.className = 'patient-detail-box';
+    box.className = 'patient-detail-box' + (f.full ? ' patient-detail-box--full' : '');
     const lbl = document.createElement('div');
     lbl.className = 'patient-detail-label';
     lbl.textContent = f.label;
@@ -371,66 +452,41 @@ function showPatientDetailsModal(patient) {
       main.className = 'patient-history-item-main';
       const t = document.createElement('div');
       t.className = 'patient-history-item-title';
-      t.textContent = rx.medicine;
       const s = document.createElement('div');
       s.className = 'patient-history-item-sub';
-      s.textContent = rx.notes ? `Instructions: ${rx.notes}` : 'Standard regimen';
-      main.appendChild(t);
-      main.appendChild(s);
 
-      const pill = document.createElement('span');
-      pill.className = `status-pill ${rx.status === 'fulfilled' ? 'fulfilled' : 'requested'}`;
-      pill.textContent = rx.status === 'fulfilled' ? 'Fulfilled' : 'Requested';
+      if (Array.isArray(rx.medicines) && rx.medicines.length > 0) {
+        t.textContent = rx.medicines.map((m) => `${m.name} (${m.dose} ${m.unit})`).join(', ');
+        const metaParts = [];
+        if (rx.dateGiven) metaParts.push(rx.dateGiven);
+        if (rx.doctorName) metaParts.push(rx.doctorName);
+        s.textContent = metaParts.join(' · ') || 'Prescribed regimen';
+        main.appendChild(t);
+        main.appendChild(s);
 
-      item.appendChild(main);
-      item.appendChild(pill);
+        const pill = document.createElement('span');
+        pill.className = 'status-pill fulfilled';
+        pill.textContent = `${rx.medicines.length} med${rx.medicines.length === 1 ? '' : 's'}`;
+        item.appendChild(main);
+        item.appendChild(pill);
+      } else {
+        t.textContent = rx.medicine || 'Prescription';
+        s.textContent = rx.notes ? `Instructions: ${rx.notes}` : 'Standard regimen';
+        main.appendChild(t);
+        main.appendChild(s);
+
+        const pill = document.createElement('span');
+        pill.className = `status-pill ${rx.status === 'fulfilled' ? 'fulfilled' : 'requested'}`;
+        pill.textContent = rx.status === 'fulfilled' ? 'Fulfilled' : 'Requested';
+        item.appendChild(main);
+        item.appendChild(pill);
+      }
+
       rxList.appendChild(item);
     });
     rxSection.appendChild(rxList);
   }
   modal.appendChild(rxSection);
-
-  // Appointments Section
-  const schSection = document.createElement('div');
-  schSection.className = 'patient-history-section';
-  const schTitle = document.createElement('h3');
-  schTitle.className = 'patient-history-title';
-  schTitle.innerHTML = `Consultations & Schedule <span class="patient-history-count">${schedule.length}</span>`;
-  schSection.appendChild(schTitle);
-
-  if (schedule.length === 0) {
-    const emptySch = document.createElement('div');
-    emptySch.className = 'patient-history-empty';
-    emptySch.textContent = 'No clinic appointments scheduled.';
-    schSection.appendChild(emptySch);
-  } else {
-    const schList = document.createElement('div');
-    schList.className = 'patient-history-list';
-    schedule.forEach(sch => {
-      const item = document.createElement('div');
-      item.className = 'patient-history-item';
-      const main = document.createElement('div');
-      main.className = 'patient-history-item-main';
-      const t = document.createElement('div');
-      t.className = 'patient-history-item-title';
-      t.textContent = sch.reason || 'General Consultation';
-      const s = document.createElement('div');
-      s.className = 'patient-history-item-sub';
-      s.textContent = `${sch.date || 'TBD'} · ${sch.time || 'TBD'}`;
-      main.appendChild(t);
-      main.appendChild(s);
-
-      const pill = document.createElement('span');
-      pill.className = `status-pill ${sch.status === 'confirmed' ? 'confirmed' : 'requested'}`;
-      pill.textContent = sch.status === 'confirmed' ? 'Confirmed' : 'Requested';
-
-      item.appendChild(main);
-      item.appendChild(pill);
-      schList.appendChild(item);
-    });
-    schSection.appendChild(schList);
-  }
-  modal.appendChild(schSection);
 
   // Actions Footer
   const actions = document.createElement('div');
@@ -458,10 +514,142 @@ function showPatientDetailsModal(patient) {
   modal.appendChild(actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  closeBtn.focus();
 
   function close() {
     document.removeEventListener('keydown', onKey);
     overlay.remove();
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+      previouslyFocused.focus();
+    }
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') close();
+  }
+  document.addEventListener('keydown', onKey);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) close();
+  });
+}
+
+/**
+ * Barangay Health Event Details Modal
+ * Opens when an event chip on the calendar or an event row in the table is clicked.
+ */
+function showEventDetailsModal(ev) {
+  if (!ev) return;
+  const existing = document.getElementById('event-details-modal');
+  if (existing) existing.remove();
+
+  const previouslyFocused = document.activeElement;
+  const overlay = document.createElement('div');
+  overlay.id = 'event-details-modal';
+  overlay.className = 'appt-modal-overlay';
+
+  const modal = document.createElement('div');
+  modal.className = 'appt-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'event-modal-heading');
+
+  const header = document.createElement('div');
+  header.className = 'appt-modal-header';
+  const heading = document.createElement('h3');
+  heading.id = 'event-modal-heading';
+  heading.textContent = ev.title || 'Health Event';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'modal-close-btn';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+  closeBtn.addEventListener('click', close);
+
+  header.appendChild(heading);
+  header.appendChild(closeBtn);
+  modal.appendChild(header);
+
+  const body = document.createElement('div');
+  body.className = 'appt-modal-body';
+
+  const startStr = formatTime12Shared(ev.startTime || ev.time);
+  const endStr = ev.endTime ? formatTime12Shared(ev.endTime) : '';
+  const timeText = endStr ? `${startStr} – ${endStr}` : (startStr || 'TBD');
+
+  const infoItems = [
+    {
+      label: 'Date',
+      val: formatLongDateShared(ev.date),
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>'
+    },
+    {
+      label: 'Time',
+      val: timeText,
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>'
+    },
+    {
+      label: 'Location',
+      val: ev.location || 'Barangay 386 Health Center',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>'
+    },
+    {
+      label: 'Who Should Attend',
+      val: ev.audience || 'All Barangay 386 Residents',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>'
+    }
+  ];
+
+  if (ev.notes) {
+    infoItems.push({
+      label: 'Notes & Reminders',
+      val: ev.notes,
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>'
+    });
+  }
+
+  infoItems.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'appt-info-row';
+    const ic = document.createElement('div');
+    ic.className = 'appt-info-icon';
+    ic.innerHTML = item.icon;
+    const content = document.createElement('div');
+    content.className = 'appt-info-content';
+    const lbl = document.createElement('div');
+    lbl.className = 'appt-info-label';
+    lbl.textContent = item.label;
+    const v = document.createElement('div');
+    v.className = 'appt-info-val';
+    v.textContent = item.val;
+    content.appendChild(lbl);
+    content.appendChild(v);
+    row.appendChild(ic);
+    row.appendChild(content);
+    body.appendChild(row);
+  });
+  modal.appendChild(body);
+
+  const actions = document.createElement('div');
+  actions.className = 'appt-modal-actions';
+
+  const closeFootBtn = document.createElement('button');
+  closeFootBtn.type = 'button';
+  closeFootBtn.className = 'ghost-btn';
+  closeFootBtn.textContent = 'Close';
+  closeFootBtn.addEventListener('click', close);
+  actions.appendChild(closeFootBtn);
+
+  modal.appendChild(actions);
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+  closeBtn.focus();
+
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    overlay.remove();
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+      previouslyFocused.focus();
+    }
   }
   function onKey(e) {
     if (e.key === 'Escape') close();
@@ -630,6 +818,7 @@ function showPrescriptionDetailsModal(rx, role, onUpdate) {
   const existing = document.getElementById('prescription-details-modal');
   if (existing) existing.remove();
 
+  const previouslyFocused = document.activeElement;
   const overlay = document.createElement('div');
   overlay.id = 'prescription-details-modal';
   overlay.className = 'appt-modal-overlay';
@@ -638,12 +827,14 @@ function showPrescriptionDetailsModal(rx, role, onUpdate) {
   modal.className = 'appt-modal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'rx-modal-heading');
 
   const header = document.createElement('div');
   header.className = 'appt-modal-header';
 
   const titleGroup = document.createElement('div');
   const title = document.createElement('h3');
+  title.id = 'rx-modal-heading';
   title.className = 'appt-modal-title';
   title.textContent = 'Prescription Details';
 
@@ -694,22 +885,95 @@ function showPrescriptionDetailsModal(rx, role, onUpdate) {
     grid.appendChild(item);
   }
 
-  addField('Patient', rx.patientName || rx.patientUsername || 'Resident');
-  addField('Status', rx.status, false, true);
-  addField('Medicine', rx.medicine, true);
-  addField('Notes / Dosage', rx.notes || 'As prescribed by doctor', true);
-  if (rx.dateFulfilled) {
-    addField('Fulfilled Date', new Date(rx.dateFulfilled).toLocaleString(), true);
+  addField('Patient', rx.patientName || rx.patientUsername || 'Resident', true);
+  if (Array.isArray(rx.medicines) && rx.medicines.length > 0) {
+    addField('Date Given', rx.dateGiven ? formatLongDateShared(rx.dateGiven) : '-');
+    addField('Doctor', rx.doctorName || '-');
+    if (rx.eventId && typeof EventStore !== 'undefined') {
+      const ev = EventStore.getById(rx.eventId);
+      if (ev) addField('Linked Event', `${ev.title} (${ev.date})`, true);
+    }
+
+    const medItem = document.createElement('div');
+    medItem.className = 'appt-info-item appt-info-item--full';
+    const medLbl = document.createElement('span');
+    medLbl.className = 'appt-info-label';
+    medLbl.textContent = `Prescribed Medicines (${rx.medicines.length})`;
+    medItem.appendChild(medLbl);
+
+    const medList = document.createElement('ol');
+    medList.className = 'rx-modal-med-list';
+    rx.medicines.forEach((m) => {
+      const li = document.createElement('li');
+      li.className = 'rx-modal-med-item';
+
+      const medName = document.createElement('div');
+      medName.className = 'rx-modal-med-name';
+      medName.textContent = m.name;
+
+      const medMeta = document.createElement('div');
+      medMeta.className = 'rx-modal-med-meta';
+      medMeta.textContent = `${m.dose} ${m.unit} · ${m.timesPerDay}x/day · ${m.days} day${m.days === 1 ? '' : 's'}`;
+
+      li.appendChild(medName);
+      li.appendChild(medMeta);
+
+      if (m.note) {
+        const medNote = document.createElement('div');
+        medNote.className = 'rx-modal-med-note';
+        medNote.textContent = `Note: ${m.note}`;
+        li.appendChild(medNote);
+      }
+      medList.appendChild(li);
+    });
+    medItem.appendChild(medList);
+    grid.appendChild(medItem);
+  } else {
+    addField('Status', rx.status, false, true);
+    addField('Medicine', rx.medicine, true);
+    addField('Notes / Dosage', rx.notes || 'As prescribed by doctor', true);
+    if (rx.dateFulfilled) {
+      addField('Fulfilled Date', new Date(rx.dateFulfilled).toLocaleString(), true);
+    }
   }
 
   body.appendChild(grid);
   modal.appendChild(body);
 
-  // Actions
+  // Actions (secondary on left, primary on right)
   const actions = document.createElement('div');
   actions.className = 'appt-modal-actions';
 
-  // Print Slip button
+  const closeFootBtn = document.createElement('button');
+  closeFootBtn.type = 'button';
+  closeFootBtn.className = 'ghost-btn';
+  closeFootBtn.textContent = 'Close';
+  closeFootBtn.addEventListener('click', close);
+  actions.appendChild(closeFootBtn);
+
+  if ((role === 'staff' || role === 'admin') && rx.status === 'requested') {
+    const fulfillBtn = document.createElement('button');
+    fulfillBtn.type = 'button';
+    fulfillBtn.className = 'primary-btn';
+    fulfillBtn.style.background = '#065F28';
+    fulfillBtn.textContent = 'Fulfill Prescription';
+    fulfillBtn.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Fulfill Prescription?',
+        message: `Confirm that ${rx.medicine || 'this medicine'} has been dispensed to ${rx.patientName || 'the patient'}.`,
+        confirmLabel: 'Yes, Fulfill'
+      });
+      if (!ok) return;
+      if (typeof PatientStore !== 'undefined' && PatientStore.fulfillPrescription) {
+        PatientStore.fulfillPrescription(rx.patientId, rx.id);
+        if (typeof showToast === 'function') showToast('Prescription fulfilled.');
+        if (typeof onUpdate === 'function') onUpdate();
+        close();
+      }
+    });
+    actions.appendChild(fulfillBtn);
+  }
+
   const printBtn = document.createElement('button');
   printBtn.type = 'button';
   printBtn.className = 'primary-btn';
@@ -719,47 +983,17 @@ function showPrescriptionDetailsModal(rx, role, onUpdate) {
   });
   actions.appendChild(printBtn);
 
-  if ((role === 'staff' || role === 'admin')) {
-    if (rx.status === 'requested') {
-      const fulfillBtn = document.createElement('button');
-      fulfillBtn.type = 'button';
-      fulfillBtn.className = 'primary-btn';
-      fulfillBtn.style.background = '#065F28';
-      fulfillBtn.textContent = 'Fulfill Prescription';
-      fulfillBtn.addEventListener('click', async () => {
-        const ok = await confirmDialog({
-          title: 'Fulfill Prescription?',
-          message: `Confirm that ${rx.medicine || 'this medicine'} has been dispensed to ${rx.patientName || 'the patient'}.`,
-          confirmLabel: 'Yes, Fulfill'
-        });
-        if (!ok) return;
-        if (typeof PatientStore !== 'undefined' && PatientStore.fulfillPrescription) {
-          PatientStore.fulfillPrescription(rx.patientId, rx.id);
-          if (typeof showToast === 'function') showToast('Prescription fulfilled.');
-          if (typeof onUpdate === 'function') onUpdate();
-          close();
-        }
-      });
-      actions.appendChild(fulfillBtn);
-    }
-
-    
-  }
-
-  const closeFootBtn = document.createElement('button');
-  closeFootBtn.type = 'button';
-  closeFootBtn.className = 'ghost-btn';
-  closeFootBtn.textContent = 'Close';
-  closeFootBtn.addEventListener('click', close);
-  actions.appendChild(closeFootBtn);
-
   modal.appendChild(actions);
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
+  closeBtn.focus();
 
   function close() {
     document.removeEventListener('keydown', onKey);
     overlay.remove();
+    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+      previouslyFocused.focus();
+    }
   }
   function onKey(e) {
     if (e.key === 'Escape') close();
@@ -773,27 +1007,50 @@ function showPrescriptionDetailsModal(rx, role, onUpdate) {
 function printPrescriptionSlip(rx) {
   const printWindow = window.open('', '_blank', 'width=650,height=600');
   if (!printWindow) {
-    alert('Please allow popups to print prescription slips.');
+    showToast('Please allow popups to print prescription slips.');
     return;
   }
-  const dateStr = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = rx.dateGiven
+    ? formatLongDateShared(rx.dateGiven)
+    : new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+  const safePatient = escapeHtml(rx.patientName || rx.patientUsername || 'Resident');
+  const safeDoctor = escapeHtml(rx.doctorName || 'Attending Health Staff / Officer');
+
+  let rxContentHtml = '';
+  if (Array.isArray(rx.medicines) && rx.medicines.length > 0) {
+    const items = rx.medicines.map((m, idx) => {
+      const medName = escapeHtml(m.name);
+      const medRegimen = escapeHtml(`${m.dose} ${m.unit} · ${m.timesPerDay}x a day · ${m.days} day${m.days === 1 ? '' : 's'}`);
+      const medNote = m.note ? `<div class="notes">Note: ${escapeHtml(m.note)}</div>` : '';
+      return `<div class="med-item"><div class="medicine">${idx + 1}. ${medName}</div><div class="notes">${medRegimen}</div>${medNote}</div>`;
+    }).join('');
+    rxContentHtml = items;
+  } else {
+    rxContentHtml = `
+      <div class="medicine">${escapeHtml(rx.medicine || 'Prescription')}</div>
+      <div class="notes"><strong>Instructions:</strong> ${escapeHtml(rx.notes || 'Take as directed by health officer.')}</div>
+    `;
+  }
+
   printWindow.document.write(`
     <!DOCTYPE html>
     <html>
     <head>
-      <title>Prescription Slip - ${rx.patientName || 'Resident'}</title>
+      <title>Prescription Slip - ${safePatient}</title>
       <style>
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #111827; }
         .header { text-align: center; border-bottom: 2px solid #1B2A80; padding-bottom: 12px; margin-bottom: 24px; }
         .header h1 { margin: 0; color: #1B2A80; font-size: 20px; text-transform: uppercase; }
         .header p { margin: 4px 0 0; color: #4B5563; font-size: 13px; font-weight: 600; }
-        .info-row { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 14px; }
+        .info-row { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 14px; gap: 16px; }
         .rx-box { border: 1.5px solid #D1D5DB; border-radius: 8px; padding: 20px; background: #F9FAFB; margin-bottom: 24px; }
         .rx-symbol { font-size: 32px; font-weight: bold; font-family: serif; color: #1B2A80; line-height: 1; margin-bottom: 10px; }
-        .medicine { font-size: 18px; font-weight: bold; color: #000; margin-bottom: 8px; }
+        .med-item { padding: 8px 0; border-bottom: 1px solid #E5E7EB; }
+        .med-item:last-child { border-bottom: none; }
+        .medicine { font-size: 17px; font-weight: bold; color: #000; margin-bottom: 4px; }
         .notes { font-size: 14px; color: #374151; line-height: 1.5; }
         .footer { margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; }
-        .sig-line { border-top: 1px solid #9CA3AF; width: 200px; text-align: center; padding-top: 6px; }
+        .sig-line { border-top: 1px solid #9CA3AF; width: 220px; text-align: center; padding-top: 6px; }
         @media print { button { display: none; } }
       </style>
     </head>
@@ -803,17 +1060,16 @@ function printPrescriptionSlip(rx) {
         <p>Metro Manila · Dispensary & Medical Care Services</p>
       </div>
       <div class="info-row">
-        <div><strong>Patient:</strong> ${rx.patientName || rx.patientUsername}</div>
-        <div><strong>Date:</strong> ${dateStr}</div>
+        <div><strong>Patient:</strong> ${safePatient}</div>
+        <div><strong>Date:</strong> ${escapeHtml(dateStr)}</div>
       </div>
       <div class="rx-box">
         <div class="rx-symbol">&#8478;</div>
-        <div class="medicine">${rx.medicine}</div>
-        <div class="notes"><strong>Instructions:</strong> ${rx.notes || 'Take as directed by health officer.'}</div>
+        ${rxContentHtml}
       </div>
       <div class="footer">
         <div>Official Barangay 386 Medical Record Slip</div>
-        <div class="sig-line">Attending Health Staff / Officer</div>
+        <div class="sig-line">${safeDoctor}</div>
       </div>
       <script>window.onload = function() { window.print(); };</script>
     </body>
@@ -823,6 +1079,7 @@ function printPrescriptionSlip(rx) {
 }
 
 function switchView(viewName) {
+  closeAllDropdowns();
   document.querySelectorAll('.view').forEach((v) => v.setAttribute('hidden', ''));
   const target = document.getElementById(`view-${viewName}`);
   if (target) target.removeAttribute('hidden');
@@ -830,6 +1087,9 @@ function switchView(viewName) {
   document.querySelectorAll('.nav-item[data-view]').forEach((item) => {
     item.classList.toggle('active', item.dataset.view === viewName);
   });
+
+  const mainEl = document.querySelector('.main');
+  if (mainEl) mainEl.scrollTop = 0;
 
   document.dispatchEvent(new CustomEvent('kalinga:viewchange', { detail: { view: viewName } }));
 }
@@ -892,6 +1152,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.addEventListener('click', closeAllDropdowns);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllDropdowns();
+  });
   document.querySelectorAll('.dropdown-panel').forEach((p) => p.addEventListener('click', (e) => e.stopPropagation()));
 
   // Profile settings link -> switch to profile view
@@ -972,4 +1235,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Default view
   switchView('dashboard');
+
+  // Clean up any previously stored color-scheme preference
+  try {
+    localStorage.removeItem('color-scheme');
+  } catch (e) {
+    /* ignore */
+  }
 });

@@ -33,7 +33,15 @@ const server = http.createServer((req, res) => {
     }
 
     const safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, '');
-    let filePath = path.join(PUBLIC_DIR, safePath);
+    let filePath = path.resolve(PUBLIC_DIR, safePath.replace(/^[\/\\]+/, ''));
+
+    // Ensure resolved path stays strictly inside PUBLIC_DIR
+    const resolvedPublic = path.resolve(PUBLIC_DIR);
+    if (filePath !== resolvedPublic && !filePath.startsWith(resolvedPublic + path.sep)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('403 Forbidden');
+      return;
+    }
 
     fs.stat(filePath, (err, stats) => {
       if (err) {
@@ -51,13 +59,19 @@ const server = http.createServer((req, res) => {
 
       fs.readFile(filePath, (readErr, content) => {
         if (readErr) {
+          if (readErr.code === 'ENOENT') {
+            res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.end('<h1>404 Not Found</h1><p>The requested file does not exist.</p>');
+            return;
+          }
           res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
           res.end('500 Internal Server Error');
           return;
         }
         res.writeHead(200, {
           'Content-Type': contentType,
-          'Cache-Control': 'no-cache'
+          'Cache-Control': 'no-cache',
+          'X-Content-Type-Options': 'nosniff'
         });
         res.end(content);
       });

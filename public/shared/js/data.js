@@ -1,6 +1,7 @@
 /**
  * Shared client-side data layer for patient/resident records.
- * Persisted in localStorage since this prototype has no backend yet.
+ * Pre-database in-memory store: changes exist only for the current page load
+ * and reset cleanly on page reload until database integration is added.
  */
 
 const PATIENTS_KEY = 'kalinga_patients';
@@ -31,37 +32,21 @@ function genId(prefix) {
   return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
+// Clear any legacy prototype localStorage entries so reloads always start clean
+try {
+  localStorage.removeItem(PATIENTS_KEY);
+} catch (e) {
+  /* ignore */
+}
+
+let inMemoryPatients = clone(DEFAULT_PATIENTS);
+
 function loadPatients() {
-  try {
-    const raw = localStorage.getItem(PATIENTS_KEY);
-    if (!raw) {
-      localStorage.setItem(PATIENTS_KEY, JSON.stringify(DEFAULT_PATIENTS));
-      return clone(DEFAULT_PATIENTS);
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return clone(DEFAULT_PATIENTS);
-    // Migrate legacy default seed credentials in existing browser localStorage.
-    let migrated = false;
-    const seed = parsed.find((p) => p && p.id === 'p-seed-1');
-    if (seed && seed.username === 'user.kalinga') {
-      seed.username = 'user.linkod';
-      if (seed.password === 'kalinga123') seed.password = 'linkod123';
-      if (seed.name === 'Resident Kalinga') seed.name = 'Resident LINKod';
-      migrated = true;
-    }
-    if (migrated) savePatients(parsed);
-    return parsed;
-  } catch (e) {
-    return clone(DEFAULT_PATIENTS);
-  }
+  return clone(inMemoryPatients);
 }
 
 function savePatients(patients) {
-  try {
-    localStorage.setItem(PATIENTS_KEY, JSON.stringify(patients));
-  } catch (e) {
-    /* localStorage unavailable, changes stay in-memory for this call only */
-  }
+  inMemoryPatients = clone(patients);
 }
 
 const PatientStore = {
@@ -102,6 +87,12 @@ const PatientStore = {
     const { address, ...rest } = details;
     if (address !== undefined) patient.address = address;
     patient.details = { ...(patient.details || {}), ...rest };
+    if (rest.birthdate) {
+      const computedAge = calcAge(rest.birthdate);
+      if (computedAge !== null && computedAge >= 0) {
+        patient.age = computedAge;
+      }
+    }
     savePatients(patients);
     return { ok: true };
   },
@@ -109,19 +100,24 @@ const PatientStore = {
   create({ username, password, name, age, address }) {
     const patients = loadPatients();
     const cleanUsername = (username || '').trim();
-    if (!cleanUsername || !password || !name) {
+    const cleanName = (name || '').trim();
+    const lowerUsername = cleanUsername.toLowerCase();
+    if (!cleanUsername || !password || !cleanName) {
       return { ok: false, error: 'Name, username, and password are required.' };
     }
-    if (RESERVED_USERNAMES.includes(cleanUsername) || patients.some((p) => p.username === cleanUsername)) {
+    if (
+      RESERVED_USERNAMES.some((r) => r.toLowerCase() === lowerUsername) ||
+      patients.some((p) => (p.username || '').toLowerCase() === lowerUsername)
+    ) {
       return { ok: false, error: 'That username is already taken.' };
     }
     const patient = {
       id: genId('p'),
       username: cleanUsername,
       password,
-      name,
+      name: cleanName,
       age: age || '',
-      address: address || '',
+      address: (address || '').trim(),
       archived: false,
       prescriptions: [],
       schedule: []
@@ -138,15 +134,21 @@ const PatientStore = {
     if (!patient) return { ok: false, error: 'Patient not found.' };
 
     const cleanUsername = (username || '').trim();
-    if (cleanUsername && cleanUsername !== patient.username) {
-      if (RESERVED_USERNAMES.includes(cleanUsername) || patients.some((p) => p.username === cleanUsername && p.id !== id)) {
+    const lowerUsername = cleanUsername.toLowerCase();
+    if (cleanUsername && lowerUsername !== (patient.username || '').toLowerCase()) {
+      if (
+        RESERVED_USERNAMES.some((r) => r.toLowerCase() === lowerUsername) ||
+        patients.some((p) => (p.username || '').toLowerCase() === lowerUsername && p.id !== id)
+      ) {
         return { ok: false, error: 'That username is already taken.' };
       }
       patient.username = cleanUsername;
+    } else if (cleanUsername && cleanUsername !== patient.username) {
+      patient.username = cleanUsername;
     }
-    if (name) patient.name = name;
+    if (name && name.trim()) patient.name = name.trim();
     if (age !== undefined) patient.age = age;
-    if (address !== undefined) patient.address = address;
+    if (address !== undefined) patient.address = address.trim();
     if (password) patient.password = password;
 
     savePatients(patients);
@@ -334,23 +336,27 @@ window.PatientStore = PatientStore;
 // ===== General barangay events (not tied to one patient) =====
 const EVENTS_KEY = 'kalinga_events';
 
+try {
+  localStorage.removeItem(EVENTS_KEY);
+} catch (e) {
+  /* ignore */
+}
+
+let inMemoryEvents = [];
+
 function loadEvents() {
-  try {
-    return JSON.parse(localStorage.getItem(EVENTS_KEY)) || [];
-  } catch (e) {
-    return [];
-  }
+  return clone(inMemoryEvents);
 }
 
 function saveEvents(events) {
-  localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
+  inMemoryEvents = clone(events);
 }
 
 const EventStore = {
   // All events, soonest first
   getAll() {
     return loadEvents().sort((a, b) =>
-      (a.date + a.startTime).localeCompare(b.date + b.startTime));
+      `${a.date || ''}${a.startTime || ''}`.localeCompare(`${b.date || ''}${b.startTime || ''}`));
   },
 
   // Only events from today onward (what residents see)
@@ -392,12 +398,37 @@ window.EventStore = EventStore;
 
 // Age in years from a birthdate like "1992-03-12" (updates automatically every birthday)
 function calcAge(birthdate) {
-  if (!birthdate) return null;
-  const [y, m, d] = birthdate.split('-').map(Number);
+  if (!birthdate || typeof birthdate !== 'string') return null;
+  const parts = birthdate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const [y, m, d] = parts;
   const today = new Date();
   let age = today.getFullYear() - y;
   // Not yet had this year's birthday? Then one year less.
   if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age -= 1;
-  return age;
+  return age >= 0 ? age : null;
 }
 window.calcAge = calcAge;
+
+// Shared client-side form validation helpers (used across Admin & Staff forms)
+const ValidationHelpers = {
+  isValidUsername(username) {
+    return /^[A-Za-z0-9._-]{3,32}$/.test((username || '').trim());
+  },
+  isValidPhone(phone) {
+    const clean = (phone || '').trim();
+    if (!clean) return true; // optional unless enforced by caller
+    if (!/^[0-9+\-\s().]+$/.test(clean)) return false;
+    const digits = clean.replace(/\D/g, '');
+    return digits.length >= 7 && digits.length <= 15;
+  },
+  getLocalTodayISO() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  },
+  isValidBirthdate(dateStr) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    return dateStr >= '1900-01-01' && dateStr <= this.getLocalTodayISO();
+  }
+};
+window.ValidationHelpers = ValidationHelpers;

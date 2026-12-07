@@ -103,6 +103,12 @@ const unlockOverlay = document.getElementById('auth-unlock-overlay');
 const unlockUserName = document.getElementById('unlock-user-name');
 const unlockStatusText = document.getElementById('unlock-status-text');
 
+const forgotPasswordBtn = document.getElementById('forgot-password-btn');
+const forgotDialog = document.getElementById('forgot-password-dialog');
+const forgotUnderstoodBtn = document.getElementById('forgot-understood-btn');
+const forgotCancelBtn = document.getElementById('forgot-cancel-btn');
+const forgotCloseBtn = document.getElementById('forgot-close-btn');
+
 let pendingAuth = null;
 let isBusy = false;
 
@@ -312,6 +318,88 @@ if (privacyDialog) {
 }
 
 /* ==========================================================================
+   Forgot Password Informational Modal (Barangay Office Verification Notice)
+   ========================================================================== */
+
+function openForgotPasswordModal() {
+  if (isBusy) return;
+  if (!forgotDialog) return;
+  // Prevent duplicate modal instances
+  if (forgotDialog.open) return;
+
+  if (typeof forgotDialog.showModal !== 'function') {
+    window.alert(
+      'Forgot Your Password?\n\n' +
+      'If you have forgotten your password, please visit the Barangay Office personally to request assistance with changing or resetting your account password.\n\n' +
+      'For security purposes, password changes must be processed and verified by authorized Barangay personnel.'
+    );
+    return;
+  }
+
+  forgotDialog.returnValue = '';
+  forgotDialog.showModal();
+}
+
+function closeForgotPasswordModal(reason = 'dismiss') {
+  if (!forgotDialog || !forgotDialog.open) return;
+  closeTopLayer(forgotDialog, reason);
+}
+
+if (forgotPasswordBtn) {
+  forgotPasswordBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    openForgotPasswordModal();
+  });
+}
+
+if (forgotUnderstoodBtn) {
+  forgotUnderstoodBtn.addEventListener('click', () => {
+    closeForgotPasswordModal('understood');
+  });
+}
+
+if (forgotCancelBtn) {
+  forgotCancelBtn.addEventListener('click', () => {
+    closeForgotPasswordModal('cancel');
+  });
+}
+
+if (forgotCloseBtn) {
+  forgotCloseBtn.addEventListener('click', () => {
+    closeForgotPasswordModal('close');
+  });
+}
+
+if (forgotDialog) {
+  forgotDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeForgotPasswordModal('escape');
+  });
+
+  forgotDialog.addEventListener('close', () => {
+    forgotDialog.returnValue = '';
+  });
+
+  // Fallback for browsers without native closedby="any" (e.g., Safari)
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const isOutsideDialog = (e) => {
+      const r = forgotDialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    forgotDialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = isOutsideDialog(e);
+    });
+    forgotDialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && isOutsideDialog(e)) {
+        closeForgotPasswordModal('backdrop');
+      }
+      pressedOutside = false;
+    });
+  }
+}
+
+/* ==========================================================================
    Minimal Pure-White Portal Entry Transition
    ========================================================================== */
 
@@ -402,15 +490,15 @@ function validateCredentials(username, password) {
   if (!patient) {
     return { ok: false, error: 'Wrong username or password. Please try again.', clearPassword: true };
   }
+  if (patient.password !== password) {
+    return { ok: false, error: 'Wrong username or password. Please try again.', clearPassword: true };
+  }
   if (patient.archived) {
     return {
       ok: false,
       error: 'This account has been deactivated or archived. Please contact the barangay office.',
       clearPassword: true
     };
-  }
-  if (patient.password !== password) {
-    return { ok: false, error: 'Wrong username or password. Please try again.', clearPassword: true };
   }
 
   return {
@@ -474,6 +562,9 @@ window.addEventListener('pageshow', (event) => {
     }
     if (privacyDialog && privacyDialog.open) {
       privacyDialog.close('');
+    }
+    if (forgotDialog && forgotDialog.open) {
+      forgotDialog.close('');
     }
     const animElements = document.querySelectorAll(
       '.top-nav, .hero-headline, .hero-description, .input-field-group, .form-aux-row, .sign-in-btn'

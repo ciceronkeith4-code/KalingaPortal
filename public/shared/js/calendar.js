@@ -55,13 +55,25 @@ const KalingaCalendar = {
     if (mode === 'calendar') {
       if (widget) widget.hidden = false;
       if (tableContainer) tableContainer.hidden = true;
-      if (calBtn && calBtn.classList) calBtn.classList.add('active');
-      if (tableBtn && tableBtn.classList) tableBtn.classList.remove('active');
+      if (calBtn && calBtn.classList) {
+        calBtn.classList.add('active');
+        calBtn.setAttribute('aria-pressed', 'true');
+      }
+      if (tableBtn && tableBtn.classList) {
+        tableBtn.classList.remove('active');
+        tableBtn.setAttribute('aria-pressed', 'false');
+      }
     } else {
       if (widget) widget.hidden = true;
       if (tableContainer) tableContainer.hidden = false;
-      if (calBtn && calBtn.classList) calBtn.classList.remove('active');
-      if (tableBtn && tableBtn.classList) tableBtn.classList.add('active');
+      if (calBtn && calBtn.classList) {
+        calBtn.classList.remove('active');
+        calBtn.setAttribute('aria-pressed', 'false');
+      }
+      if (tableBtn && tableBtn.classList) {
+        tableBtn.classList.add('active');
+        tableBtn.setAttribute('aria-pressed', 'true');
+      }
     }
   },
 
@@ -137,12 +149,12 @@ const KalingaCalendar = {
     navGroup.appendChild(title);
     navGroup.appendChild(navBtns);
 
-    // Month appointment count badge
+    // Month event count badge
     const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
     const apptsThisMonth = allAppointments.filter((a) => a.date && a.date.startsWith(monthPrefix) && a.status !== 'cancelled');
     const countBadge = document.createElement('span');
     countBadge.className = 'cal-month-count-badge';
-    countBadge.textContent = `${apptsThisMonth.length} appointment${apptsThisMonth.length === 1 ? '' : 's'} this month`;
+    countBadge.textContent = `${apptsThisMonth.length} event${apptsThisMonth.length === 1 ? '' : 's'} this month`;
 
     // View Switcher (Calendar vs Table)
     const viewToggle = document.createElement('div');
@@ -152,6 +164,7 @@ const KalingaCalendar = {
     calToggle.type = 'button';
     calToggle.id = 'cal-btn-view-cal';
     calToggle.className = 'cal-toggle-btn' + (this.viewMode === 'calendar' ? ' active' : '');
+    calToggle.setAttribute('aria-pressed', this.viewMode === 'calendar' ? 'true' : 'false');
     calToggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg><span>Calendar</span>';
     calToggle.addEventListener('click', () => this.toggleView('calendar'));
 
@@ -159,6 +172,7 @@ const KalingaCalendar = {
     tableToggle.type = 'button';
     tableToggle.id = 'cal-btn-view-table';
     tableToggle.className = 'cal-toggle-btn' + (this.viewMode === 'table' ? ' active' : '');
+    tableToggle.setAttribute('aria-pressed', this.viewMode === 'table' ? 'true' : 'false');
     tableToggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg><span>Table List</span>';
     tableToggle.addEventListener('click', () => this.toggleView('table'));
 
@@ -258,12 +272,13 @@ const KalingaCalendar = {
       apptsList.className = 'cal-day-appts';
 
       apptsOnDate.forEach((appt) => {
-        const chip = document.createElement('div');
+        const chip = document.createElement('button');
+        chip.type = 'button';
         const statusClass = appt.status === 'confirmed'
           ? 'cal-appt-chip--confirmed'
           : (appt.status === 'cancelled' ? 'cal-appt-chip--cancelled' : 'cal-appt-chip--requested');
         chip.className = `cal-appt-chip ${statusClass}`;
-                chip.title = `${appt.time} · ${appt.title} · ${appt.location}`;
+        chip.title = `${appt.time} · ${appt.title} · ${appt.location}`;
 
         const timeSpan = document.createElement('span');
         timeSpan.className = 'cal-chip-time';
@@ -271,24 +286,37 @@ const KalingaCalendar = {
 
         const titleSpan = document.createElement('span');
         titleSpan.className = 'cal-chip-title';
-                titleSpan.textContent = appt.title;
+        titleSpan.textContent = appt.title;
 
         chip.appendChild(timeSpan);
         chip.appendChild(titleSpan);
-        
+
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (typeof showEventDetailsModal === 'function') {
+            showEventDetailsModal(appt);
+          }
+        });
 
         apptsList.appendChild(chip);
       });
 
       dayCell.appendChild(apptsList);
 
-      // Clicking a day cell pre-fills date input in appointment form
+      // Clicking a day cell pre-fills date input in event form (Staff)
       dayCell.addEventListener('click', () => {
         if (!cellDate) return;
         const targetInput = document.getElementById('sch-date') ||
                             document.getElementById('sch-request-date') ||
                             document.getElementById('res-date');
         if (targetInput) {
+          const todayISO = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+          if (targetInput.min && cellDate < todayISO) {
+            if (typeof showToast === 'function') {
+              showToast('Past dates cannot be selected for new events.');
+            }
+            return;
+          }
           targetInput.value = cellDate;
           targetInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
           targetInput.focus();

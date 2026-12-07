@@ -163,8 +163,8 @@
       {
         view: 'patients',
         selector: '#view-patients .table-container',
-        title: 'Inspect or Archive Patients',
-        text: 'Click any row to view full patient history, or use the row buttons to archive or restore portal access.',
+        title: 'Inspect or Manage Patients',
+        text: 'Click any row to open a patient summary, edit their details, or activate/deactivate portal access.',
         placement: 'top'
       },
       {

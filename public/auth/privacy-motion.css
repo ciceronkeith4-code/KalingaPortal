@@ -534,6 +534,250 @@ dialog.privacy-dialog[open][data-closing]::backdrop {
 }
 
 /* ==========================================================================
+   3.5 Informational Forgot Password Modal (Barangay Office Verification)
+   ========================================================================== */
+
+dialog.forgot-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(88vh, 520px);
+  padding: 0;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  background-color: #FFFFFF;
+  color: var(--text-headline);
+  box-shadow: 0 24px 60px rgba(10, 17, 56, 0.2);
+  overflow: hidden;
+  opacity: 0;
+  transform-origin: center;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.forgot-dialog {
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* MANDATORY scroll containment on modal and backdrop */
+dialog.forgot-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.forgot-dialog::backdrop {
+  background-color: rgba(10, 17, 56, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 220ms;
+  transition-timing-function: var(--ease-out);
+  transition-behavior: allow-discrete;
+}
+
+dialog.forgot-dialog[open]:where(:not([data-closing])) {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+}
+
+dialog.forgot-dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(10, 17, 56, 0.44);
+  backdrop-filter: blur(3px);
+
+  @starting-style {
+    background-color: rgba(10, 17, 56, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+dialog.forgot-dialog[open][data-closing] {
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.forgot-dialog[open][data-closing] {
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+dialog.forgot-dialog[open][data-closing]::backdrop {
+  background-color: rgba(10, 17, 56, 0);
+  backdrop-filter: blur(0px);
+}
+
+.forgot-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 28px 18px;
+  border-bottom: 1px solid #E5E7EB;
+  flex-shrink: 0;
+}
+
+.forgot-title-group {
+  min-width: 0;
+}
+
+.forgot-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-headline);
+}
+
+.forgot-close-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .forgot-close-btn:hover {
+    background-color: #F1F5F9;
+    color: var(--text-headline);
+  }
+}
+
+.forgot-close-btn:focus-visible {
+  outline: 2px solid var(--navy-primary);
+  outline-offset: 2px;
+}
+
+.forgot-body {
+  padding: 22px 28px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+}
+
+.forgot-paragraph {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: #334155;
+  text-align: left;
+}
+
+.forgot-paragraph--security {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #F1F5F9;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-headline);
+}
+
+.forgot-foot {
+  padding: 16px 28px 22px;
+  border-top: 1px solid #E5E7EB;
+  background-color: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.forgot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.forgot-btn-cancel {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .forgot-btn-cancel:hover {
+    background-color: #F8FAFC;
+    border-color: #94A3B8;
+    color: var(--text-headline);
+  }
+}
+
+.forgot-btn-cancel:active {
+  transform: scale(0.97);
+}
+
+.forgot-btn-cancel:focus-visible {
+  outline: 2px solid var(--navy-primary);
+  outline-offset: 2px;
+}
+
+.forgot-btn-understood {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: none;
+  background-color: var(--navy-primary);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .forgot-btn-understood:hover {
+    background-color: var(--navy-dark);
+  }
+}
+
+.forgot-btn-understood:active {
+  transform: scale(0.97);
+}
+
+.forgot-btn-understood:focus-visible {
+  outline: 2px solid var(--red-primary);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
    4. Responsive & Reduced Motion
    ========================================================================== */
 
@@ -565,12 +809,41 @@ dialog.privacy-dialog[open][data-closing]::backdrop {
   .privacy-btn-agree {
     width: 100%;
   }
+
+  dialog.forgot-dialog {
+    width: calc(100vw - 24px);
+    border-radius: 14px;
+  }
+
+  .forgot-head {
+    padding: 20px 18px 14px;
+  }
+
+  .forgot-body {
+    padding: 16px 18px 18px;
+  }
+
+  .forgot-foot {
+    padding: 14px 18px 18px;
+  }
+
+  .forgot-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .forgot-btn-cancel,
+  .forgot-btn-understood {
+    width: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .auth-white-stage,
   dialog.privacy-dialog,
   dialog.privacy-dialog::backdrop,
+  dialog.forgot-dialog,
+  dialog.forgot-dialog::backdrop,
   .auth-unlock-overlay,
   .auth-unlock-inner,
   .unlock-ring-arc,
@@ -579,6 +852,7 @@ dialog.privacy-dialog[open][data-closing]::backdrop {
   }
 
   dialog.privacy-dialog,
+  dialog.forgot-dialog,
   .auth-unlock-inner {
     transform: none !important;
   }

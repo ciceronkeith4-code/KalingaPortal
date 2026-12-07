@@ -77,10 +77,18 @@ function renderPatientsTable(searchQuery = '') {
   patients.forEach((patient) => {
     const tr = document.createElement('tr');
     tr.className = 'patient-row-clickable';
+    tr.tabIndex = 0;
     tr.title = 'Click to view complete patient details';
     tr.addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
       showPatientDetailsModal(patient);
+    });
+    tr.addEventListener('keydown', (e) => {
+      if (e.target.closest('button')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showPatientDetailsModal(patient);
+      }
     });
 
     const nameTd = document.createElement('td');
@@ -178,7 +186,18 @@ function renderScheduleTable() {
 
   entries.forEach((ev) => {
     const tr = document.createElement('tr');
-    if (ev.date < today) tr.className = 'event-row--past';
+    tr.className = 'patient-row-clickable' + (ev.date < today ? ' event-row--past' : '');
+    tr.tabIndex = 0;
+    tr.title = 'Click to view event details';
+    tr.addEventListener('click', () => {
+      if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+    });
+    tr.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+      }
+    });
     const time = ev.endTime
       ? `${formatTime12(ev.startTime)} – ${formatTime12(ev.endTime)}`
       : formatTime12(ev.startTime);
@@ -335,62 +354,116 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const form = document.getElementById('patient-form');
   if (form) {
+    let isSavingPatient = false;
     form.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (isSavingPatient) return;
+
       const errorEl = document.getElementById('patient-form-error');
+      const showFormError = (msg, focusId) => {
+        errorEl.textContent = msg;
+        errorEl.hidden = false;
+        if (focusId) {
+          const el = document.getElementById(focusId);
+          if (el) el.focus();
+        }
+      };
+
       errorEl.hidden = true;
+      errorEl.textContent = '';
 
-      const id = document.getElementById('patient-form-id').value;
-      const name = document.getElementById('patient-name').value.trim(); 
-      const address = document.getElementById('patient-address').value.trim();
-      const username = document.getElementById('patient-username').value.trim();
+      const val = (fieldId) => (document.getElementById(fieldId)?.value || '').trim();
+      const id = val('patient-form-id');
+      const name = val('patient-name');
+      const address = val('patient-address');
+      const username = val('patient-username');
       const password = document.getElementById('patient-password').value;
+      const birthdate = val('patient-birthdate');
+      const sex = val('patient-sex');
+      const contactNumber = val('patient-contact');
+      const ecContactNumber = val('patient-ec-contact');
+      const heightRaw = val('patient-height');
+      const weightRaw = val('patient-weight');
 
-      let result;
-      if (id) {
-        result = PatientStore.updateProfile(id, { username, name, address, password });
-      } else {        result = PatientStore.updateProfile(id, { username, name, address, password });
-        if (!password) {
-          errorEl.textContent = 'Password is required for a new account.';
-          errorEl.hidden = false;
+      if (!name) return showFormError('Full name is required.', 'patient-name');
+      if (!username) return showFormError('Username is required.', 'patient-username');
+      if (!ValidationHelpers.isValidUsername(username)) {
+        return showFormError('Username must be 3–32 characters using only letters, numbers, dots, underscores, or hyphens (no spaces).', 'patient-username');
+      }
+      if (!id && !password) {
+        return showFormError('Password is required for a new account.', 'patient-password');
+      }
+      if (password && password.length < 6) {
+        return showFormError('Password must be at least 6 characters long.', 'patient-password');
+      }
+      if (!birthdate || !ValidationHelpers.isValidBirthdate(birthdate)) {
+        return showFormError('Please enter a valid birthdate (not in the future).', 'patient-birthdate');
+      }
+      if (!sex) return showFormError('Please select the patient’s sex.', 'patient-sex');
+      if (!address) return showFormError('Home address is required.', 'patient-address');
+      if (contactNumber && !ValidationHelpers.isValidPhone(contactNumber)) {
+        return showFormError('Please enter a valid contact number (7–15 digits).', 'patient-contact');
+      }
+      if (ecContactNumber && !ValidationHelpers.isValidPhone(ecContactNumber)) {
+        return showFormError('Please enter a valid emergency contact number (7–15 digits).', 'patient-ec-contact');
+      }
+      if (heightRaw) {
+        const h = Number(heightRaw);
+        if (Number.isNaN(h) || h < 30 || h > 250) {
+          return showFormError('Height must be between 30 and 250 cm.', 'patient-height');
+        }
+      }
+      if (weightRaw) {
+        const w = Number(weightRaw);
+        if (Number.isNaN(w) || w < 1 || w > 300) {
+          return showFormError('Weight must be between 1 and 300 kg.', 'patient-weight');
+        }
+      }
+
+      isSavingPatient = true;
+      try {
+        const computedAge = calcAge(birthdate);
+        let result;
+        if (id) {
+          result = PatientStore.updateProfile(id, { username, name, age: computedAge ?? '', address, password });
+        } else {
+          result = PatientStore.create({ username, password, name, age: computedAge ?? '', address });
+        }
+
+        if (!result.ok) {
+          showFormError(result.error || 'Something went wrong.', 'patient-username');
           return;
         }
-        result = PatientStore.create({ username, password, name, address });
-      }
 
-      if (!result.ok) {
-        errorEl.textContent = result.error || 'Something went wrong.';
-        errorEl.hidden = false;
-        return;
+        // Save the rest of the My Details info (works for both Add and Edit)
+        const ecSame = document.getElementById('patient-ec-same').checked;
+        PatientStore.updateDetails(id || result.patient.id, {
+          birthdate,
+          sex,
+          civilStatus: val('patient-civil-status'),
+          contactNumber,
+          bloodType: val('patient-blood-type'),
+          heightCm: heightRaw ? Number(heightRaw) : null,
+          weightKg: weightRaw ? Number(weightRaw) : null,
+          allergies: splitList(val('patient-allergies')),
+          conditions: splitList(val('patient-conditions')),
+          maintenanceMeds: splitList(val('patient-meds')),
+          emergencyContact: {
+            name: val('patient-ec-name'),
+            relationship: val('patient-ec-relationship'),
+            contactNumber: ecContactNumber,
+            sameAsResident: ecSame,
+            address: ecSame ? '' : val('patient-ec-address')
+          }
+        });
+        closePatientForm();
+        const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
+        renderPatientsTable(curSearch);
+        renderDashboardStats();
+        showToast(id ? 'Patient updated.' : 'Patient account created.');
+      } finally {
+        isSavingPatient = false;
       }
-
-      // Save the rest of the My Details info (works for both Add and Edit)
-      const val = (fieldId) => document.getElementById(fieldId).value.trim();
-      const ecSame = document.getElementById('patient-ec-same').checked;
-      PatientStore.updateDetails(id || result.patient.id, {
-        birthdate: val('patient-birthdate'),
-        sex: val('patient-sex'),
-        civilStatus: val('patient-civil-status'),
-        contactNumber: val('patient-contact'),
-        bloodType: val('patient-blood-type'),
-        heightCm: val('patient-height') ? Number(val('patient-height')) : null,
-        weightKg: val('patient-weight') ? Number(val('patient-weight')) : null,
-        allergies: splitList(val('patient-allergies')),
-        conditions: splitList(val('patient-conditions')),
-        maintenanceMeds: splitList(val('patient-meds')),
-        emergencyContact: {
-          name: val('patient-ec-name'),
-          relationship: val('patient-ec-relationship'),
-          contactNumber: val('patient-ec-contact'),
-          sameAsResident: ecSame,
-          address: ecSame ? '' : val('patient-ec-address')
-        }
-      });
-      closePatientForm();
-      const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
-      renderPatientsTable(curSearch);
-      renderDashboardStats();
-      showToast(id ? 'Patient updated.' : 'Patient account created.');
     });
   }
 

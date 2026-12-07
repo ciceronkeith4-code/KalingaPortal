@@ -1355,41 +1355,46 @@ body {
   color: var(--navy-primary);
 }
 
-/* ---------- Profile Settings (Material Design 3 Tonal & Outlined Standard) ---------- */
+/* ---------- Profile Settings (Google Account / Material Design 3 List Standard) ---------- */
+#view-profile .section-card {
+  max-width: 780px;
+}
+
 .profile-summary-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
-  background: #F8FAFC;
-  border: 1px solid #E5E7EB;
-  border-radius: 14px;
-  padding: 16px 18px;
-  margin-bottom: 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #E5E7EB;
+  border-radius: 0;
+  padding: 6px 0 20px;
+  margin-bottom: 0;
 }
 
 .profile-summary-user {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
   flex: 1 1 200px;
 }
 
 .profile-summary-avatar {
-  width: 54px;
-  height: 54px;
-  min-width: 54px;
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
   border-radius: 50%;
   background: var(--navy-subtle);
-  border: 1px solid rgba(27, 42, 128, 0.16);
+  border: 1px solid rgba(27, 42, 128, 0.14);
   color: var(--navy-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
-  font-weight: 800;
+  font-size: 1.2rem;
+  font-weight: 700;
 }
 
 .profile-summary-text {
@@ -1399,7 +1404,7 @@ body {
 
 .profile-summary-name {
   margin: 0;
-  font-size: 1.1875rem;
+  font-size: 1.25rem;
   font-weight: 700;
   color: #0F1A4D;
   line-height: 1.25;
@@ -1410,44 +1415,51 @@ body {
   margin: 2px 0 0;
   font-size: 0.90625rem;
   font-weight: 500;
-  color: #475569;
+  color: #64748B;
   overflow-wrap: anywhere;
 }
 
 .profile-fields {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-}
-
-@media (min-width: 640px) {
-  .profile-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 
 .profile-field {
   min-width: 0;
-  background: #F8FAFC;
+  background: transparent;
   border: none;
-  border-radius: 10px;
-  padding: 12px 15px;
+  border-bottom: 1px solid #F1F5F9;
+  border-radius: 0;
+  padding: 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (min-width: 640px) {
+  .profile-field {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 16px;
+    padding: 17px 0;
+  }
 }
 
 .profile-field-label,
 .profile-field label {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.78125rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #475569;
-  margin: 0 0 4px;
+  color: #64748B;
+  margin: 0;
 }
 
 .profile-field .field-value {
-  font-size: 1rem;
+  font-size: 0.96875rem;
   font-weight: 600;
   color: #0F1A4D;
   line-height: 1.45;
@@ -1458,9 +1470,10 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   flex-wrap: wrap;
-  margin-top: 16px;
+  margin-top: 20px;
+  padding-top: 4px;
 }
 
 .profile-footer-note {
@@ -1469,27 +1482,29 @@ body {
   gap: 10px;
   flex: 1 1 280px;
   margin: 0;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: #EEF2FF;
-  border: 1px solid #BFDBFE;
-  color: #0F1A4D;
-  font-size: 0.90625rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #64748B;
+  font-size: 0.875rem;
   font-weight: 500;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .profile-footer-note svg {
   flex-shrink: 0;
   margin-top: 2px;
-  color: var(--navy-primary);
+  color: #64748B;
 }
 
 .profile-logout-btn {
   min-height: 44px;
-  padding: 10px 20px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 10px;
   border-color: #FECACA;
   color: var(--red-dark);
+  font-weight: 600;
   flex-shrink: 0;
 }
 
@@ -1546,11 +1561,12 @@ body {
   padding: 14px 16px;
   background: var(--navy-subtle);
   font-weight: 800;
-  font-size: 0.875rem;
-  letter-spacing: 0.5px;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  letter-spacing: 0.45px;
   text-transform: uppercase;
   color: var(--color-text-primary); /* High-contrast black header */
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .data-table td {
@@ -1617,27 +1633,27 @@ body {
   text-align: right;
 }
 
-/* ---------- Admin Events Table Column Specifications ----------
-   Date: 14% (Center), Time: 20% (Center), Event: 28% (Left), Location: 22% (Left), Who should attend: 16% (Left)
+/* ---------- Admin & Resident Events Table Column Specifications ----------
+   Date: 13% (Center), Time: 17% (Center), Event: 26% (Left), Location: 22% (Left), Who should attend: 22% (Left)
    ----------------------------------------------------------------- */
 .data-table--schedule col.col-date, 
 .data-table--schedule th.col-date,
 .data-table--schedule td.col-date {
-  width: 14%;
+  width: 13%;
   text-align: center;
 }
 
 .data-table--schedule col.col-time,
 .data-table--schedule th.col-time,
 .data-table--schedule td.col-time {
-  width: 20%;
+  width: 17%;
   text-align: center;
 }
 
 .data-table--schedule col.col-reason,
 .data-table--schedule th.col-reason,
 .data-table--schedule td.col-reason {
-  width: 28%;
+  width: 26%;
   text-align: left;
 }
 
@@ -1651,7 +1667,7 @@ body {
 .data-table--schedule col.col-audience,
 .data-table--schedule th.col-audience,
 .data-table--schedule td.col-audience {
-  width: 16%;
+  width: 22%;
   text-align: left;
 }
 
@@ -1707,25 +1723,25 @@ body {
   text-align: left;
 }
 
-/* Staff Events: Date 14% (Center), Time 20% (Center), Event 28% (Left), Location 22% (Left), Who should attend 16% (Left) */
+/* Staff Events: Date 13% (Center), Time 17% (Center), Event 26% (Left), Location 22% (Left), Who should attend 22% (Left) */
 .data-table--staff-schedule col.col-date,
 .data-table--staff-schedule th.col-date,
 .data-table--staff-schedule td.col-date {
-  width: 14%;
+  width: 13%;
   text-align: center;
 }
 
 .data-table--staff-schedule col.col-time,
 .data-table--staff-schedule th.col-time,
 .data-table--staff-schedule td.col-time {
-  width: 20%;
+  width: 17%;
   text-align: center;
 }
 
 .data-table--staff-schedule col.col-reason,
 .data-table--staff-schedule th.col-reason,
 .data-table--staff-schedule td.col-reason {
-  width: 28%;
+  width: 26%;
   text-align: left;
 }
 
@@ -1739,8 +1755,15 @@ body {
 .data-table--staff-schedule col.col-audience,
 .data-table--staff-schedule th.col-audience,
 .data-table--staff-schedule td.col-audience {
-  width: 16%;
+  width: 22%;
   text-align: left;
+}
+
+.data-table td.table-empty-val[colspan] {
+  text-align: center;
+  padding: 36px 20px;
+  color: #64748B;
+  font-weight: 600;
 }
 
 /* Past events look faded so upcoming ones stand out */
@@ -2071,6 +2094,12 @@ body {
     content: attr(data-label);
   }
 
+  .data-table td.table-empty-val[colspan] {
+    justify-content: center;
+    text-align: center;
+    padding: 28px 16px;
+  }
+
   /* Patients Card Layout: Name on left, Status & Actions cleanly aligned on the right */
   .data-table--patients tbody tr,
   .data-table--staff-patients tbody tr {
@@ -2198,6 +2227,42 @@ body {
   .data-table--patients td.col-name,
   .data-table--staff-patients td.col-name {
     font-size: 0.9375rem;
+    order: 1;
+  }
+
+  .data-table--patients td.col-status,
+  .data-table--staff-patients td.col-status {
+    order: 2;
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .data-table--staff-patients td.col-last-login {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100% !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #F1F5F9;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;
+    text-align: right;
+  }
+
+  .data-table--staff-patients td.col-last-login::before {
+    content: attr(data-label) !important;
+    display: inline-block !important;
+    font-size: 0.78125rem;
+    font-weight: 600;
+    color: #64748B;
+    text-align: left;
   }
 
   .data-table--patients .status-pill,
@@ -2206,6 +2271,12 @@ body {
     height: 24px;
     padding: 0 10px;
     font-size: 0.75rem;
+  }
+
+  .data-table--staff-patients .patient-status {
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 0.78125rem;
   }
 
   .data-table td.actions-cell,
@@ -2309,24 +2380,29 @@ body {
   gap: 16px;
 }
 
+.form-field {
+  min-width: 0;
+}
+
 .form-field label {
   display: block;
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.4;
   color: var(--color-text-primary); /* Crisp black label */
   margin-bottom: 6px;
 }
 
 .form-field input {
   width: 100%;
-  min-height: var(--tap-min);
+  min-height: 48px;
   padding: 10px 14px;
   border-radius: 10px;
   border: 1.5px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text-primary); /* Pure solid black input text */
-  font-size: 0.96875rem;
-  font-weight: 600;
+  font-size: max(1rem, 1em);
+  font-weight: 500;
   font-family: inherit;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -2334,7 +2410,7 @@ body {
 
 .form-field select {
   width: 100%;
-  min-height: var(--tap-min);
+  min-height: 48px;
   padding: 10px 42px 10px 14px;
   border-radius: 10px;
   border: 1.5px solid var(--color-border);
@@ -2347,8 +2423,8 @@ body {
   -webkit-appearance: none;
   -moz-appearance: none;
   color: var(--color-text-primary); /* Pure solid black text */
-  font-size: 0.96875rem;
-  font-weight: 600;
+  font-size: max(1rem, 1em);
+  font-weight: 500;
   font-family: inherit;
   outline: none;
   cursor: pointer;
@@ -2461,7 +2537,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  z-index: 200;
+  z-index: 1080;
 }
 
 .confirm-dialog {
@@ -2889,7 +2965,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  z-index: 120;
+  z-index: 1060;
 }
 
 .patient-modal {
@@ -3354,10 +3430,13 @@ body {
 }
 
 .cal-appt-chip {
+  width: 100%;
   padding: 3px 6px;
   border-radius: 6px;
+  font-family: inherit;
   font-size: 0.75rem;
   font-weight: 700;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3372,6 +3451,11 @@ body {
 .cal-appt-chip:hover {
   transform: translateY(-1px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.cal-appt-chip:focus-visible {
+  outline: 2px solid var(--navy-primary);
+  outline-offset: 1px;
 }
 
 .cal-appt-chip--confirmed {
@@ -3414,7 +3498,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  z-index: 130;
+  z-index: 1070;
 }
 
 .appt-modal {
@@ -3436,18 +3520,29 @@ body {
 
 .appt-modal-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid #E5E7EB;
 }
 
-.appt-modal-header h3 {
+.appt-modal-header h3,
+.appt-modal-title {
   margin: 0;
   font-size: 1.25rem;
-  font-weight: 800;
-  color: #000000;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--text-headline, #0F1A4D);
+}
+
+.appt-modal-sub {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #64748B;
 }
 
 .appt-modal-body {
@@ -3501,6 +3596,7 @@ body {
   color: #000000;
   word-break: break-word;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .appt-info-grid {
@@ -3533,8 +3629,71 @@ body {
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid #F1F5F9;
+  padding-top: 16px;
+  border-top: 1px solid #E5E7EB;
+}
+
+.appt-modal-actions .primary-btn,
+.appt-modal-actions .ghost-btn {
+  min-height: 44px;
+  height: 44px;
+  border-radius: 10px;
+  box-shadow: none;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0 20px;
+}
+
+.rx-modal-med-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rx-modal-med-item {
+  padding: 10px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  background: #F8FAFC;
+}
+
+.rx-modal-med-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #0F1A4D;
+  line-height: 1.35;
+}
+
+.rx-modal-med-meta {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #334155;
+  line-height: 1.4;
+}
+
+.rx-modal-med-note {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: #64748B;
+  line-height: 1.4;
+}
+
+@media (max-width: 480px) {
+  .appt-modal-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .appt-modal-actions .primary-btn,
+  .appt-modal-actions .ghost-btn {
+    width: 100%;
+  }
 }
 
 /* ==========================================================================
@@ -4896,7 +5055,7 @@ body {
 
 /* Small arrow that flips when the row is open */
 .rx-row::after {
-  content: "▾";
+  content: "â–¾";
   flex-shrink: 0;
   font-size: 1.1rem;
   color: var(--navy-primary);
@@ -5074,7 +5233,7 @@ body {
 }
 
 .details-chip--alert::before {
-  content: "⚠ ";
+  content: "âš  ";
 }
 
 .details-note {
@@ -5603,6 +5762,11 @@ html.privacy-gate-pending .app {
   min-width: 0;
 }
 
+.patient-cell > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .patient-avatar {
   display: inline-flex;
   align-items: center;
@@ -5625,6 +5789,9 @@ html.privacy-gate-pending .app {
 .patient-cell-name {
   font-weight: 700;
   color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .patient-cell-sub {
@@ -5632,6 +5799,9 @@ html.privacy-gate-pending .app {
   font-size: 0.9rem;
   font-weight: 400;
   color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Status badges: color + dot + word */
@@ -5678,8 +5848,14 @@ html.privacy-gate-pending .app {
   padding: 20px 22px;
 }
 
+.patient-summary:modal {
+  overscroll-behavior: contain;
+}
+
 .patient-summary::backdrop {
   background: rgba(10, 17, 56, 0.6);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .patient-summary-head {
@@ -5837,24 +6013,49 @@ html.privacy-gate-pending .app {
   background: var(--color-surface);
 }
 
-/* ===== Add Patient form sections ===== */
+/* ===== Add Patient form sections (Universal Admin & Staff) ===== */
 .patient-new-note {
-  margin: 4px 0 12px;
+  margin: 0 0 16px;
   font-size: 0.9rem;
+  line-height: 1.5;
   color: var(--color-text-secondary);
 }
 
 .patient-new-section {
-  margin: 0 0 14px;
-  padding: 12px 16px 16px;
+  margin: 0 0 18px;
+  padding: 16px 20px 20px;
   border: 1.5px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: 14px;
+  background: var(--color-surface);
 }
 
 .patient-new-section legend {
-  padding: 0 8px;
+  padding: 0 10px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--navy-primary);
+}
+
+.patient-new-section .form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px 18px;
+}
+
+@media (min-width: 640px) {
+  .patient-new-section .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .patient-new-section .form-field--full {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1080px) {
+  .patient-new-section .form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 /* Red star for required fields */
@@ -5863,20 +6064,54 @@ html.privacy-gate-pending .app {
   font-weight: 700;
 }
 
-/* Checkbox sits next to its text */
-.patient-new-check label {
+/* Checkbox sits next to its text with full 44px tap target */
+.patient-new-check {
   display: flex;
   align-items: center;
+}
+
+.patient-new-check label {
+  display: inline-flex;
+  align-items: center;
   gap: 10px;
+  min-height: 44px;
+  margin-bottom: 0;
+  font-weight: 500;
   cursor: pointer;
+  user-select: none;
 }
 
 .patient-new-check input[type="checkbox"] {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--navy-primary);
+  cursor: pointer;
+}
+
+.patient-new-section input[type="file"] {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--color-border);
+  border-radius: 10px;
+  background: #F8FAFC;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 8px;
+}
+
+.patient-new-section #patient-photo-note {
+  margin: 0;
+  font-size: 0.85rem;
 }
 
 .patient-new-section input:disabled {
-  opacity: 0.55;
+  opacity: 0.6;
   cursor: not-allowed;
 }

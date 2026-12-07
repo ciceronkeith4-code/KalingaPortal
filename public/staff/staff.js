@@ -136,6 +136,8 @@ function openPatientEditForm(patientId) {
         <p class="hint" id="photo-note">Photo upload will be available once the system's server (backend) is ready.</p>
       </fieldset>
 
+      <p class="error-message patient-edit-error" role="alert" hidden></p>
+
       <div class="patient-summary-actions patient-edit-actions">
         <button type="submit" class="rx-btn">Save changes</button>
         <button type="button" class="rx-btn" data-cancel>Cancel</button>
@@ -144,6 +146,7 @@ function openPatientEditForm(patientId) {
 
   const form = dialog.querySelector('form');
   const f = form.elements;
+  const editErr = dialog.querySelector('.patient-edit-error');
   dialog.querySelector('.patient-edit-for').textContent = title;
 
   // Fill in what's already saved (using .value keeps it safe from injected HTML)
@@ -173,29 +176,70 @@ function openPatientEditForm(patientId) {
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (editErr) {
+      editErr.hidden = true;
+      editErr.textContent = '';
+    }
+    const failEdit = (msg, field) => {
+      if (editErr) {
+        editErr.textContent = msg;
+        editErr.hidden = false;
+      } else {
+        showToast(msg);
+      }
+      if (field) field.focus();
+    };
+
+    const birthdate = f.birthdate.value.trim();
+    const contactNumber = f.contactNumber.value.trim();
+    const ecContactNumber = f.ecContactNumber.value.trim();
+    const heightRaw = f.heightCm.value.trim();
+    const weightRaw = f.weightKg.value.trim();
+
+    if (birthdate && !ValidationHelpers.isValidBirthdate(birthdate)) {
+      return failEdit('Please enter a valid birthdate (not in the future).', f.birthdate);
+    }
+    if (contactNumber && !ValidationHelpers.isValidPhone(contactNumber)) {
+      return failEdit('Please enter a valid contact number (7–15 digits).', f.contactNumber);
+    }
+    if (ecContactNumber && !ValidationHelpers.isValidPhone(ecContactNumber)) {
+      return failEdit('Please enter a valid emergency contact number (7–15 digits).', f.ecContactNumber);
+    }
+    if (heightRaw) {
+      const h = Number(heightRaw);
+      if (Number.isNaN(h) || h < 30 || h > 250) {
+        return failEdit('Height must be between 30 and 250 cm.', f.heightCm);
+      }
+    }
+    if (weightRaw) {
+      const w = Number(weightRaw);
+      if (Number.isNaN(w) || w < 1 || w > 300) {
+        return failEdit('Weight must be between 1 and 300 kg.', f.weightKg);
+      }
+    }
+
     const result = PatientStore.updateDetails(patient.id, {
-      birthdate: f.birthdate.value,
+      birthdate,
       sex: f.sex.value,
       civilStatus: f.civilStatus.value,
-      contactNumber: f.contactNumber.value.trim(),
+      contactNumber,
       address: f.address.value.trim(),
       bloodType: f.bloodType.value,
-      heightCm: f.heightCm.value ? Number(f.heightCm.value) : null,
-      weightKg: f.weightKg.value ? Number(f.weightKg.value) : null,
+      heightCm: heightRaw ? Number(heightRaw) : null,
+      weightKg: weightRaw ? Number(weightRaw) : null,
       allergies: splitList(f.allergies.value),
       conditions: splitList(f.conditions.value),
       maintenanceMeds: splitList(f.maintenanceMeds.value),
       emergencyContact: {
         name: f.ecName.value.trim(),
         relationship: f.ecRelationship.value.trim(),
-        contactNumber: f.ecContactNumber.value.trim(),
+        contactNumber: ecContactNumber,
         sameAsResident: f.ecSame.checked,
         address: f.ecSame.checked ? '' : f.ecAddress.value.trim()
       }
     });
     if (!result.ok) {
-      showToast(result.error);
-      return;
+      return failEdit(result.error);
     }
     dialog.close();
     renderPatientsTable(document.getElementById('patients-table-search')?.value.trim() || '');
@@ -563,23 +607,20 @@ function setupPatientSearchAutocomplete(searchInputId, hiddenInputId, clearBtnId
   });
 }
 
-function populatePatientSelects(filterQuery = '', targetSelectId = null) {
-  // Safe helper kept for compatibility
-  const activePatients = PatientStore.getActive();
-  [document.getElementById('rx-patient'), document.getElementById('sch-patient')].forEach((select) => {
-    if (!select) return;
-    const currentValue = select.value;
-    select.innerHTML = '';
-    activePatients.forEach((p) => {
-      const opt = document.createElement('option');
-      opt.value = p.id;
-      opt.textContent = p.name ? `${p.name} (@${p.username})` : p.username;
-      select.appendChild(opt);
-    });
-    if (activePatients.some((p) => p.id === currentValue)) {
-      select.value = currentValue;
-    }
+function fillEventOptions() {
+  const select = document.getElementById('rx-event');
+  if (!select) return;
+  const previousValue = select.value;
+  select.length = 1; // keep "None (walk-in)"
+  EventStore.getAll().forEach((ev) => {
+    const opt = document.createElement('option');
+    opt.value = ev.id;
+    opt.textContent = `${ev.title} (${ev.date})`;
+    select.appendChild(opt);
   });
+  if (previousValue && Array.from(select.options).some((o) => o.value === previousValue)) {
+    select.value = previousValue;
+  }
 }
 
 function renderPrescriptionsTable(searchQuery = '') {
@@ -640,6 +681,21 @@ function renderPrescriptionsTable(searchQuery = '') {
 
   entries.forEach((rx) => {
     const tr = document.createElement('tr');
+    tr.className = 'patient-row-clickable';
+    tr.tabIndex = 0;
+    tr.title = 'Click to view prescription details and print slip';
+    const openRx = () => {
+      if (typeof showPrescriptionDetailsModal === 'function') {
+        showPrescriptionDetailsModal(rx, 'staff');
+      }
+    };
+    tr.addEventListener('click', openRx);
+    tr.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openRx();
+      }
+    });
     addCell(tr, 'col-patient', 'Patient', rx.patientName);
     addCell(tr, 'col-date', 'Date given', rx.dateGiven);
     addCell(tr, 'col-doctor', 'Doctor', rx.doctorName);
@@ -682,7 +738,18 @@ function renderScheduleTable() {
 
   entries.forEach((ev) => {
     const tr = document.createElement('tr');
-    if (ev.date < today) tr.className = 'event-row--past';
+    tr.className = 'patient-row-clickable' + (ev.date < today ? ' event-row--past' : '');
+    tr.tabIndex = 0;
+    tr.title = 'Click to view event details';
+    tr.addEventListener('click', () => {
+      if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+    });
+    tr.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+      }
+    });
     const time = ev.endTime
       ? `${formatTime12(ev.startTime)} – ${formatTime12(ev.endTime)}`
       : formatTime12(ev.startTime);
@@ -710,7 +777,6 @@ function renderScheduleTable() {
 document.addEventListener('DOMContentLoaded', () => {
   renderDashboardStats();
   renderPatientsTable();
-  populatePatientSelects();
   renderPrescriptionsTable();
   renderScheduleTable();
 
@@ -759,57 +825,107 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const addPatientForm = document.getElementById('patient-form');
   if (addPatientForm) {
+    let isSavingPatient = false;
     addPatientForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (isSavingPatient) return;
+
       const errorEl = document.getElementById('patient-form-error');
-      errorEl.hidden = true;
-
-      const name = document.getElementById('patient-name').value.trim();
-      const address = document.getElementById('patient-address').value.trim(); 
-      const username = document.getElementById('patient-username').value.trim();
-      const password = document.getElementById('patient-password').value;
-
-      if (!password) {
-        errorEl.textContent = 'Password is required for a new account.';
+      const showFormError = (msg, focusId) => {
+        errorEl.textContent = msg;
         errorEl.hidden = false;
-        return;
-      }
-
-      const result = PatientStore.create({ username, password, name, address });
-      if (!result.ok) {
-        errorEl.textContent = result.error || 'Something went wrong.';
-        errorEl.hidden = false;
-        return;
-      }
-
-      // Save the rest of the My Details info on the new account
-      const val = (id) => document.getElementById(id).value.trim();
-      const ecSame = document.getElementById('patient-ec-same').checked;
-      PatientStore.updateDetails(result.patient.id, {
-        birthdate: val('patient-birthdate'),
-        sex: val('patient-sex'),
-        civilStatus: val('patient-civil-status'),
-        contactNumber: val('patient-contact'),
-        bloodType: val('patient-blood-type'),
-        heightCm: val('patient-height') ? Number(val('patient-height')) : null,
-        weightKg: val('patient-weight') ? Number(val('patient-weight')) : null,
-        allergies: splitList(val('patient-allergies')),
-        conditions: splitList(val('patient-conditions')),
-        maintenanceMeds: splitList(val('patient-meds')),
-        emergencyContact: {
-          name: val('patient-ec-name'),
-          relationship: val('patient-ec-relationship'),
-          contactNumber: val('patient-ec-contact'),
-          sameAsResident: ecSame,
-          address: ecSame ? '' : val('patient-ec-address')
+        if (focusId) {
+          const el = document.getElementById(focusId);
+          if (el) el.focus();
         }
-      });
-      closeAddPatientForm();
-      const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
-      renderPatientsTable(curSearch);
-      populatePatientSelects();
-      renderDashboardStats();
-      showToast('Patient account created.');
+      };
+
+      errorEl.hidden = true;
+      errorEl.textContent = '';
+
+      const val = (id) => (document.getElementById(id)?.value || '').trim();
+      const name = val('patient-name');
+      const address = val('patient-address');
+      const username = val('patient-username');
+      const password = document.getElementById('patient-password').value;
+      const birthdate = val('patient-birthdate');
+      const sex = val('patient-sex');
+      const contactNumber = val('patient-contact');
+      const ecContactNumber = val('patient-ec-contact');
+      const heightRaw = val('patient-height');
+      const weightRaw = val('patient-weight');
+
+      if (!name) return showFormError('Full name is required.', 'patient-name');
+      if (!username) return showFormError('Username is required.', 'patient-username');
+      if (!ValidationHelpers.isValidUsername(username)) {
+        return showFormError('Username must be 3–32 characters using only letters, numbers, dots, underscores, or hyphens (no spaces).', 'patient-username');
+      }
+      if (!password) return showFormError('Password is required for a new account.', 'patient-password');
+      if (password.length < 6) {
+        return showFormError('Password must be at least 6 characters long.', 'patient-password');
+      }
+      if (!birthdate || !ValidationHelpers.isValidBirthdate(birthdate)) {
+        return showFormError('Please enter a valid birthdate (not in the future).', 'patient-birthdate');
+      }
+      if (!sex) return showFormError('Please select the patient’s sex.', 'patient-sex');
+      if (!address) return showFormError('Home address is required.', 'patient-address');
+      if (contactNumber && !ValidationHelpers.isValidPhone(contactNumber)) {
+        return showFormError('Please enter a valid contact number (7–15 digits).', 'patient-contact');
+      }
+      if (ecContactNumber && !ValidationHelpers.isValidPhone(ecContactNumber)) {
+        return showFormError('Please enter a valid emergency contact number (7–15 digits).', 'patient-ec-contact');
+      }
+      if (heightRaw) {
+        const h = Number(heightRaw);
+        if (Number.isNaN(h) || h < 30 || h > 250) {
+          return showFormError('Height must be between 30 and 250 cm.', 'patient-height');
+        }
+      }
+      if (weightRaw) {
+        const w = Number(weightRaw);
+        if (Number.isNaN(w) || w < 1 || w > 300) {
+          return showFormError('Weight must be between 1 and 300 kg.', 'patient-weight');
+        }
+      }
+
+      isSavingPatient = true;
+      try {
+        const computedAge = calcAge(birthdate);
+        const result = PatientStore.create({ username, password, name, age: computedAge ?? '', address });
+        if (!result.ok) {
+          showFormError(result.error || 'Something went wrong.', 'patient-username');
+          return;
+        }
+
+        // Save the rest of the My Details info on the new account
+        const ecSame = document.getElementById('patient-ec-same').checked;
+        PatientStore.updateDetails(result.patient.id, {
+          birthdate,
+          sex,
+          civilStatus: val('patient-civil-status'),
+          contactNumber,
+          bloodType: val('patient-blood-type'),
+          heightCm: heightRaw ? Number(heightRaw) : null,
+          weightKg: weightRaw ? Number(weightRaw) : null,
+          allergies: splitList(val('patient-allergies')),
+          conditions: splitList(val('patient-conditions')),
+          maintenanceMeds: splitList(val('patient-meds')),
+          emergencyContact: {
+            name: val('patient-ec-name'),
+            relationship: val('patient-ec-relationship'),
+            contactNumber: ecContactNumber,
+            sameAsResident: ecSame,
+            address: ecSame ? '' : val('patient-ec-address')
+          }
+        });
+        closeAddPatientForm();
+        const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
+        renderPatientsTable(curSearch);
+        renderDashboardStats();
+        showToast('Patient account created (listed under Inactive until first login).');
+      } finally {
+        isSavingPatient = false;
+      }
     });
   }
 
@@ -834,9 +950,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Searchable Patient Autocomplete for Prescription & Schedule Forms
+  // Searchable Patient Autocomplete for Prescription Form
   setupPatientSearchAutocomplete('rx-patient-search', 'rx-patient', 'rx-patient-search-clear', 'rx-patient-autocomplete');
-  setupPatientSearchAutocomplete('sch-patient-search', 'sch-patient', 'sch-patient-search-clear', 'sch-patient-autocomplete');
 
   if (typeof KalingaCalendar !== 'undefined') {
     KalingaCalendar.init({
@@ -871,10 +986,10 @@ document.addEventListener('DOMContentLoaded', () => {
       row.className = 'rx-med-row';
       row.innerHTML = `
         <div class="form-field rx-med-name-field"><label for="med-name-${n}">Medicine</label><input type="text" id="med-name-${n}" class="med-name" placeholder="e.g. Amoxicillin" required></div>
-        <div class="form-field"><label for="med-dose-${n}">Dose</label><input type="number" id="med-dose-${n}" class="med-dose" min="0" step="any" required></div>
+        <div class="form-field"><label for="med-dose-${n}">Dose</label><input type="number" id="med-dose-${n}" class="med-dose" min="0.01" step="any" required></div>
         <div class="form-field"><label for="med-unit-${n}">Unit</label><select id="med-unit-${n}" class="med-unit"><option>mg</option><option>ml</option><option>tablet</option></select></div>
         <div class="form-field"><label for="med-times-${n}">Times a day</label><input type="number" id="med-times-${n}" class="med-times" min="1" max="24" required></div>
-        <div class="form-field"><label for="med-days-${n}">Days</label><input type="number" id="med-days-${n}" class="med-days" min="1" required></div>
+        <div class="form-field"><label for="med-days-${n}">Days</label><input type="number" id="med-days-${n}" class="med-days" min="1" max="365" required></div>
         <div class="form-field rx-med-note-field"><label for="med-note-${n}">Note (optional)</label><input type="text" id="med-note-${n}" class="med-note" placeholder="e.g. After meals"></div>
         <button type="button" class="rx-btn rx-remove-med-btn">Remove this row</button>`;
       row.querySelector('.rx-remove-med-btn').addEventListener('click', () => {
@@ -898,18 +1013,6 @@ document.addEventListener('DOMContentLoaded', () => {
       addMedRow();
     }
 
-    // Fill the Event list with events staff created
-    function fillEventOptions() {
-      const select = document.getElementById('rx-event');
-      select.length = 1; // keep "None (walk-in)"
-      EventStore.getAll().forEach((ev) => {
-        const opt = document.createElement('option');
-        opt.value = ev.id;
-        opt.textContent = `${ev.title} (${ev.date})`;
-        select.appendChild(opt);
-      });
-    }
-
     addMedBtn.addEventListener('click', addMedRow);
     const rxDateInput = document.getElementById('rx-date');
     rxDateInput.value = rxToday();
@@ -918,49 +1021,96 @@ document.addEventListener('DOMContentLoaded', () => {
     resetMedRows();
     rxForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      const rxErrorEl = document.getElementById('rx-form-error');
+      const showRxError = (msg, focusEl) => {
+        if (rxErrorEl) {
+          rxErrorEl.textContent = msg;
+          rxErrorEl.hidden = false;
+        } else {
+          showToast(msg);
+        }
+        if (focusEl) focusEl.focus();
+      };
+      if (rxErrorEl) {
+        rxErrorEl.hidden = true;
+        rxErrorEl.textContent = '';
+      }
+
       let patientId = document.getElementById('rx-patient').value;
       const rxSearchInput = document.getElementById('rx-patient-search');
 
-      // If hidden input is empty, attempt auto-matching from the search text
+      // Only auto-match on an exact name, username, or "Name (@username)" match
       if (!patientId && rxSearchInput && rxSearchInput.value.trim()) {
         const val = rxSearchInput.value.trim().toLowerCase();
         const active = PatientStore.getActive();
-        const match = active.find((p) => {
+        const exactMatch = active.find((p) => {
           const fullLabel = p.name ? `${p.name} (@${p.username})` : `@${p.username}`;
-          return fullLabel.toLowerCase().includes(val) ||
-                 (p.name && p.name.toLowerCase().includes(val)) ||
-                 (p.username && p.username.toLowerCase().includes(val.replace(/^@/, '')));
+          return fullLabel.toLowerCase() === val ||
+                 (p.name && p.name.toLowerCase() === val) ||
+                 (p.username && (p.username.toLowerCase() === val || `@${p.username}`.toLowerCase() === val));
         });
-        if (match) {
-          patientId = match.id;
-          document.getElementById('rx-patient').value = match.id;
+        if (exactMatch) {
+          patientId = exactMatch.id;
+          document.getElementById('rx-patient').value = exactMatch.id;
         }
       }
 
       if (!patientId) {
-        showToast('Please search and select a valid active patient.');
-        if (rxSearchInput) rxSearchInput.focus();
-        return;
+        return showRxError('Please select a valid active patient from the search list.', rxSearchInput);
       }
-            // Collect every medicine row into a list
-      const medicines = [...medRows.querySelectorAll('.rx-med-row')].map((row) => ({
-        name: row.querySelector('.med-name').value.trim(),
-        dose: Number(row.querySelector('.med-dose').value),
-        unit: row.querySelector('.med-unit').value,
-        timesPerDay: Number(row.querySelector('.med-times').value),
-        days: Number(row.querySelector('.med-days').value),
-        note: row.querySelector('.med-note').value.trim()
-      }));
+
+      const dateGiven = rxDateInput.value;
+      if (!dateGiven || dateGiven > rxToday()) {
+        return showRxError('Please enter a valid date given (today or earlier).', rxDateInput);
+      }
+
+      const doctorInput = document.getElementById('rx-doctor');
+      const doctorName = doctorInput.value.trim();
+      if (!doctorName) {
+        return showRxError('Doctor name is required.', doctorInput);
+      }
+
+      // Collect and validate every medicine row
+      const rowEls = [...medRows.querySelectorAll('.rx-med-row')];
+      const medicines = [];
+      for (let i = 0; i < rowEls.length; i++) {
+        const row = rowEls[i];
+        const nameEl = row.querySelector('.med-name');
+        const doseEl = row.querySelector('.med-dose');
+        const timesEl = row.querySelector('.med-times');
+        const daysEl = row.querySelector('.med-days');
+        const medName = nameEl.value.trim();
+        const dose = Number(doseEl.value);
+        const timesPerDay = Number(timesEl.value);
+        const days = Number(daysEl.value);
+
+        if (!medName) return showRxError(`Please enter a medicine name for item #${i + 1}.`, nameEl);
+        if (Number.isNaN(dose) || dose <= 0) return showRxError(`Dose for "${medName}" must be greater than 0.`, doseEl);
+        if (Number.isNaN(timesPerDay) || timesPerDay < 1 || timesPerDay > 24) {
+          return showRxError(`Times a day for "${medName}" must be between 1 and 24.`, timesEl);
+        }
+        if (Number.isNaN(days) || days < 1 || days > 365) {
+          return showRxError(`Days for "${medName}" must be between 1 and 365.`, daysEl);
+        }
+
+        medicines.push({
+          name: medName,
+          dose,
+          unit: row.querySelector('.med-unit').value,
+          timesPerDay,
+          days,
+          note: row.querySelector('.med-note').value.trim()
+        });
+      }
 
       const result = PatientStore.createPrescription(patientId, {
-        dateGiven: rxDateInput.value,
-        doctorName: document.getElementById('rx-doctor').value.trim(),
+        dateGiven,
+        doctorName,
         eventId: document.getElementById('rx-event').value || null,
         medicines
       });
       if (!result.ok) {
-        showToast(result.error);
-        return;
+        return showRxError(result.error);
       }
 
       rxForm.reset();
@@ -980,7 +1130,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const schForm = document.getElementById('schedule-form');
   if (schForm) {
-        // Returns today's date as YYYY-MM-DD (local time, not UTC)
+    // Returns today's date as YYYY-MM-DD (local time, not UTC)
     function getToday() {
       const now = new Date();
       const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -990,30 +1140,58 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Grey out past dates in the date picker
     document.getElementById('sch-date').min = getToday();
-        schForm.addEventListener('submit', (e) => {
+    schForm.addEventListener('submit', (e) => {
       e.preventDefault();
-
-      const date = document.getElementById('sch-date').value;
-      if (date < getToday()) {
-        showToast('Events cannot be set in the past. Please choose today or a future date.');
-        return;
+      const schErrorEl = document.getElementById('sch-form-error');
+      const showSchError = (msg, focusId) => {
+        if (schErrorEl) {
+          schErrorEl.textContent = msg;
+          schErrorEl.hidden = false;
+        } else {
+          showToast(msg);
+        }
+        if (focusId) {
+          const el = document.getElementById(focusId);
+          if (el) el.focus();
+        }
+      };
+      if (schErrorEl) {
+        schErrorEl.hidden = true;
+        schErrorEl.textContent = '';
       }
 
+      const title = document.getElementById('ev-title').value.trim();
+      const date = document.getElementById('sch-date').value;
+      const startTime = document.getElementById('ev-start').value;
+      const endTime = document.getElementById('ev-end').value;
+      const location = document.getElementById('ev-location').value.trim();
+
+      if (!title) return showSchError('Event title is required.', 'ev-title');
+      if (!date) return showSchError('Event date is required.', 'sch-date');
+      if (date < getToday()) {
+        return showSchError('Events cannot be set in the past. Please choose today or a future date.', 'sch-date');
+      }
+      if (!startTime) return showSchError('Start time is required.', 'ev-start');
+      if (endTime && endTime <= startTime) {
+        return showSchError('End time must be after the start time.', 'ev-end');
+      }
+      if (!location) return showSchError('Event location is required.', 'ev-location');
+
       const result = EventStore.create({
-        title: document.getElementById('ev-title').value.trim(),
+        title,
         date,
-        startTime: document.getElementById('ev-start').value,
-        endTime: document.getElementById('ev-end').value,
-        location: document.getElementById('ev-location').value.trim(),
+        startTime,
+        endTime,
+        location,
         audience: document.getElementById('ev-audience').value.trim(),
         notes: document.getElementById('ev-notes').value.trim()
       });
       if (!result.ok) {
-        showToast(result.error);
-        return;
+        return showSchError(result.error);
       }
 
       schForm.reset(); // Location goes back to its pre-filled value
+      fillEventOptions();
       renderScheduleTable();
       renderDashboardStats();
       showToast('Event posted.');
@@ -1027,6 +1205,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderPatientsTable(curPatientsSearch);
     }
     if (e.detail.view === 'prescriptions') {
+      fillEventOptions();
       const curRxSearch = document.getElementById('rx-table-search')?.value.trim() || '';
       renderPrescriptionsTable(curRxSearch);
     }

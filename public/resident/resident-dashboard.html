@@ -31,7 +31,7 @@
     </div>
 
     <div class="topbar-right">
-      <button class="icon-btn" id="notif-btn" aria-label="Notifications" aria-expanded="false">
+      <button type="button" class="icon-btn" id="notif-btn" aria-label="Notifications" aria-expanded="false">
         <span class="notif-dot"></span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -43,7 +43,7 @@
         <div class="notif-empty">No new notifications.</div>
       </div>
 
-      <button class="profile-chip" id="profile-chip" aria-expanded="false">
+      <button type="button" class="profile-chip" id="profile-chip" aria-expanded="false">
         <div class="avatar-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
@@ -73,14 +73,14 @@
           <span class="role-badge">PATIENT/RESIDENT</span>
         </div>
         <p class="profile-panel-email" id="panel-email">-</p>
-        <button class="panel-link" data-action="profile-settings">
+        <button type="button" class="panel-link" data-action="profile-settings">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
             <circle cx="12" cy="7" r="4"></circle>
           </svg>
           <span>Profile Settings</span>
         </button>
-        <button class="panel-link logout" data-action="logout">
+        <button type="button" class="panel-link logout" data-action="logout">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
             <polyline points="16 17 21 12 16 7"></polyline>
@@ -105,7 +105,7 @@
 
     <ul class="sidebar-nav">
       <li>
-        <button class="nav-item" data-view="dashboard" data-tooltip="Dashboard" title="Dashboard">
+        <button type="button" class="nav-item" data-view="dashboard" data-tooltip="Dashboard" title="Dashboard">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
             <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
@@ -116,7 +116,7 @@
         </button>
       </li>
       <li>
-        <button class="nav-item" data-view="prescriptions" data-tooltip="Prescriptions" title="Prescriptions">
+        <button type="button" class="nav-item" data-view="prescriptions" data-tooltip="Prescriptions" title="Prescriptions">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="8.5" y="3.5" width="7" height="17" rx="3.5" transform="rotate(45 12 12)"></rect>
             <line x1="7" y1="12" x2="17" y2="12" transform="rotate(45 12 12)"></line>
@@ -125,7 +125,7 @@
         </button>
       </li>
       <li>
-        <button class="nav-item" data-view="schedule" data-tooltip="Events" title="Events">
+        <button type="button" class="nav-item" data-view="schedule" data-tooltip="Events" title="Events">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="18" rx="2"></rect>
             <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -137,7 +137,7 @@
         </button>
       </li>
       <li>
-        <button class="nav-item" data-view="details" data-tooltip="My Details" title="My Details">
+        <button type="button" class="nav-item" data-view="details" data-tooltip="My Details" title="My Details">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2"></rect>
             <circle cx="9" cy="10" r="2.5"></circle>
@@ -149,7 +149,7 @@
         </button>
       </li>
       <li>
-        <button class="nav-item" data-view="guide" data-tooltip="User Guide" title="User Guide">
+        <button type="button" class="nav-item" data-view="guide" data-tooltip="User Guide" title="User Guide">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
@@ -173,7 +173,7 @@
     <div class="sidebar-spacer"></div>
 
     <!-- Collapse button positioned directly above user card -->
-    <button class="sidebar-collapse-btn" id="sidebar-toggle-btn" aria-label="Toggle Sidebar" title="Collapse Sidebar">
+    <button type="button" class="sidebar-collapse-btn" id="sidebar-toggle-btn" aria-label="Toggle Sidebar" title="Collapse Sidebar">
       <svg class="collapse-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="15 18 9 12 15 6"></polyline>
       </svg>
@@ -280,7 +280,29 @@
         <div class="event-card-list" id="events-list"></div>
         <p class="event-empty" id="events-empty" hidden>No upcoming events right now. Please check again soon.</p>
 
-        <div id="calendar-widget-container"></div> 
+        <div id="calendar-widget-container"></div>
+
+        <div class="table-container table-container--schedule" hidden>
+          <table class="data-table data-table--schedule data-table--admin-schedule">
+            <colgroup>
+              <col class="col-date" style="width: 13%;">
+              <col class="col-time" style="width: 17%;">
+              <col class="col-reason" style="width: 26%;">
+              <col class="col-location" style="width: 22%;">
+              <col class="col-audience" style="width: 22%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="col-date">Date</th>
+                <th class="col-time">Time</th>
+                <th class="col-reason">Event</th>
+                <th class="col-location">Location</th>
+                <th class="col-audience">Who should attend</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-table-body"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -316,11 +338,11 @@
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Status Cards:</strong> Your dashboard shows your total active prescriptions and upcoming doctor consultations at a glance.</div>
+              <div><strong>Status Cards:</strong> Your dashboard shows your total prescriptions on file and upcoming Barangay 386 health events at a glance.</div>
             </li>
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>My Details:</strong> Open "My Details" to view your registered official name, age, home address, and username. Inform the Barangay Health Center if your address changes.</div>
+              <div><strong>My Details:</strong> Open "My Details" to review your personal info, blood type, allergies, medical conditions, and emergency contact. Visit the Barangay 386 Health Center if any detail needs correction.</div>
             </li>
           </ul>
         </div>
@@ -330,15 +352,15 @@
             <span class="guide-section-index">02</span>
             <h3 class="guide-section-title">Your Prescriptions</h3>
           </div>
-          <p class="guide-lead">See medicines prescribed to you after your checkup and track when they are ready for pickup.</p>
+          <p class="guide-lead">Review medicines prescribed to you after your checkup along with dosage and duration details.</p>
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>How You Get a Prescription:</strong> After your checkup, the health staff will add your prescription here. You don't need to request it.</div>
+              <div><strong>How You Get a Prescription:</strong> After your checkup, health center staff will record your prescription here with each medicine’s dose, times per day, and number of days.</div>
             </li>
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Dispensary Pickup:</strong> Once health staff process and prepare your medicine, the status switches to green <strong>Fulfilled</strong>. Visit the health center counter with a valid ID to claim it.</div>
+              <div><strong>Viewing Older Records & Photos:</strong> Your latest prescription is shown open at the top. Tap older monthly rows to expand them, and use View, Print, or Download whenever a prescription photo is attached.</div>
             </li>
           </ul>
         </div>
@@ -348,11 +370,11 @@
             <span class="guide-section-index">03</span>
             <h3 class="guide-section-title">Upcoming Health Events</h3>
           </div>
-          <p class="guide-lead">See health events and checkups posted by the barangay health center on the calendar.</p>
+          <p class="guide-lead">See health events and checkups posted by the barangay health center on the calendar or list view.</p>
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Interactive Google Calendar:</strong> Your consultation schedule is displayed on an interactive monthly calendar. Click any appointment chip or schedule row to view visit details.</div>
+              <div><strong>Interactive Calendar & Table List:</strong> Browse scheduled Barangay 386 health events on the monthly calendar or switch to Table List view. Click any event chip or table row to see full details.</div>
             </li>
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
