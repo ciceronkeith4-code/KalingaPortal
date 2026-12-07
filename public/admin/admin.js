@@ -203,43 +203,70 @@ function renderScheduleTable() {
   if (typeof KalingaCalendar !== 'undefined') KalingaCalendar.render();
 }
 
+// "Penicillin, Shrimp" -> ["Penicillin", "Shrimp"]
+function splitList(text) {
+  return text.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+// Opens the patient form: empty for Add, filled in for Edit
 function openPatientForm(patient) {
   const form = document.getElementById('patient-form');
-  const title = document.getElementById('patient-form-title');
-  const idField = document.getElementById('patient-form-id');
-  const nameField = document.getElementById('patient-name');
-  const ageField = document.getElementById('patient-age');
-  const addressField = document.getElementById('patient-address');
-  const usernameField = document.getElementById('patient-username');
-  const passwordField = document.getElementById('patient-password');
   const errorEl = document.getElementById('patient-form-error');
   if (!form) return;
 
+  form.reset(); // clears every field at once
   errorEl.hidden = true;
   errorEl.textContent = '';
 
+  const set = (id, value) => { document.getElementById(id).value = value ?? ''; };
+  const passwordField = document.getElementById('patient-password');
+  const d = (patient && patient.details) || {};
+  const ec = d.emergencyContact || {};
+
   if (patient) {
-    title.textContent = 'Edit Patient';
-    idField.value = patient.id;
-    nameField.value = patient.name || '';
-    ageField.value = patient.age || '';
-    addressField.value = patient.address || '';
-    usernameField.value = patient.username || '';
-    passwordField.value = '';
+    document.getElementById('patient-form-title').textContent = 'Edit Patient';
+    set('patient-form-id', patient.id);
+    set('patient-name', patient.name);
+    set('patient-username', patient.username);
+    set('patient-address', patient.address);
+    set('patient-birthdate', d.birthdate);
+    set('patient-sex', d.sex);
+    set('patient-civil-status', d.civilStatus);
+    set('patient-contact', d.contactNumber);
+    set('patient-blood-type', d.bloodType);
+    set('patient-height', d.heightCm);
+    set('patient-weight', d.weightKg);
+    set('patient-allergies', (d.allergies || []).join(', '));
+    set('patient-conditions', (d.conditions || []).join(', '));
+    set('patient-meds', (d.maintenanceMeds || []).join(', '));
+    set('patient-ec-name', ec.name);
+    set('patient-ec-relationship', ec.relationship);
+    set('patient-ec-contact', ec.contactNumber);
+    set('patient-ec-address', ec.address);
+    document.getElementById('patient-ec-same').checked = !!ec.sameAsResident;
+    // When editing, the password can stay blank to keep the current one
+    passwordField.required = false;
     passwordField.placeholder = 'Leave blank to keep current password';
   } else {
-    title.textContent = 'Add Patient';
-    idField.value = '';
-    nameField.value = '';
-    ageField.value = '';
-    addressField.value = '';
-    usernameField.value = '';
-    passwordField.value = '';
+    document.getElementById('patient-form-title').textContent = 'Add Patient';
+    set('patient-form-id', '');
+    passwordField.required = true;
     passwordField.placeholder = '';
   }
 
+  // Birthdate can't be in the future
+  const now = new Date();
+  document.getElementById('patient-birthdate').max =
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  // Grey out the emergency address when "Same as resident's address" is ticked
+  const ecSame = document.getElementById('patient-ec-same');
+  const ecAddress = document.getElementById('patient-ec-address');
+  ecAddress.disabled = ecSame.checked;
+  ecSame.onchange = () => { ecAddress.disabled = ecSame.checked; };
+
   form.hidden = false;
-  nameField.focus();
+  document.getElementById('patient-name').focus();
 }
 
 function closePatientForm() {
@@ -314,22 +341,21 @@ document.addEventListener('DOMContentLoaded', () => {
       errorEl.hidden = true;
 
       const id = document.getElementById('patient-form-id').value;
-      const name = document.getElementById('patient-name').value.trim();
-      const age = document.getElementById('patient-age').value;
+      const name = document.getElementById('patient-name').value.trim(); 
       const address = document.getElementById('patient-address').value.trim();
       const username = document.getElementById('patient-username').value.trim();
       const password = document.getElementById('patient-password').value;
 
       let result;
       if (id) {
-        result = PatientStore.updateProfile(id, { username, name, age, address, password });
-      } else {
+        result = PatientStore.updateProfile(id, { username, name, address, password });
+      } else {        result = PatientStore.updateProfile(id, { username, name, address, password });
         if (!password) {
           errorEl.textContent = 'Password is required for a new account.';
           errorEl.hidden = false;
           return;
         }
-        result = PatientStore.create({ username, password, name, age, address });
+        result = PatientStore.create({ username, password, name, address });
       }
 
       if (!result.ok) {
@@ -338,6 +364,28 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      // Save the rest of the My Details info (works for both Add and Edit)
+      const val = (fieldId) => document.getElementById(fieldId).value.trim();
+      const ecSame = document.getElementById('patient-ec-same').checked;
+      PatientStore.updateDetails(id || result.patient.id, {
+        birthdate: val('patient-birthdate'),
+        sex: val('patient-sex'),
+        civilStatus: val('patient-civil-status'),
+        contactNumber: val('patient-contact'),
+        bloodType: val('patient-blood-type'),
+        heightCm: val('patient-height') ? Number(val('patient-height')) : null,
+        weightKg: val('patient-weight') ? Number(val('patient-weight')) : null,
+        allergies: splitList(val('patient-allergies')),
+        conditions: splitList(val('patient-conditions')),
+        maintenanceMeds: splitList(val('patient-meds')),
+        emergencyContact: {
+          name: val('patient-ec-name'),
+          relationship: val('patient-ec-relationship'),
+          contactNumber: val('patient-ec-contact'),
+          sameAsResident: ecSame,
+          address: ecSame ? '' : val('patient-ec-address')
+        }
+      });
       closePatientForm();
       const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
       renderPatientsTable(curSearch);
