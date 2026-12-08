@@ -107,7 +107,8 @@ const PatientStore = {
     }
     if (
       RESERVED_USERNAMES.some((r) => r.toLowerCase() === lowerUsername) ||
-      patients.some((p) => (p.username || '').toLowerCase() === lowerUsername)
+      patients.some((p) => (p.username || '').toLowerCase() === lowerUsername) ||
+      inMemoryStaff.some((s) => s.username.toLowerCase() === lowerUsername)
     ) {
       return { ok: false, error: 'That username is already taken.' };
     }
@@ -138,7 +139,8 @@ const PatientStore = {
     if (cleanUsername && lowerUsername !== (patient.username || '').toLowerCase()) {
       if (
         RESERVED_USERNAMES.some((r) => r.toLowerCase() === lowerUsername) ||
-        patients.some((p) => (p.username || '').toLowerCase() === lowerUsername && p.id !== id)
+        patients.some((p) => (p.username || '').toLowerCase() === lowerUsername && p.id !== id) ||
+        inMemoryStaff.some((s) => s.username.toLowerCase() === lowerUsername)
       ) {
         return { ok: false, error: 'That username is already taken.' };
       }
@@ -432,3 +434,58 @@ const ValidationHelpers = {
   }
 };
 window.ValidationHelpers = ValidationHelpers;
+
+
+// ===== Staff accounts created by admin =====
+// In memory for now, like patients; saved for real once the database is added.
+let inMemoryStaff = [];
+
+// Is this username already used by any account (fixed, resident or staff)?
+function isUsernameTaken(username) {
+  const lower = (username || '').toLowerCase();
+  return RESERVED_USERNAMES.some((r) => r.toLowerCase() === lower)
+    || loadPatients().some((p) => (p.username || '').toLowerCase() === lower)
+    || inMemoryStaff.some((s) => s.username.toLowerCase() === lower);
+}
+
+const StaffStore = {
+  getAll() {
+    return clone(inMemoryStaff);
+  },
+
+  getByUsername(username) {
+    return clone(inMemoryStaff.find((s) => s.username === username) || null);
+  },
+
+  // Admin only: create a new staff account
+  create({ name, username, password, position }) {
+    const cleanUsername = (username || '').trim();
+    if (!name || !cleanUsername || !password) {
+      return { ok: false, error: 'Name, username, and password are required.' };
+    }
+    if (isUsernameTaken(cleanUsername)) {
+      return { ok: false, error: 'That username is already taken.' };
+    }
+    const staff = {
+      id: genId('s'),
+      name,
+      username: cleanUsername,
+      password,
+      position: position || '',
+      active: true,
+      createdAt: new Date().toISOString()
+    };
+    inMemoryStaff.push(staff);
+    return { ok: true, staff: clone(staff) };
+  },
+
+  // Admin only: deactivate (false) or activate (true) a staff account
+  setActive(id, active) {
+    const staff = inMemoryStaff.find((s) => s.id === id);
+    if (!staff) return { ok: false, error: 'Staff account not found.' };
+    staff.active = active;
+    return { ok: true };
+  }
+};
+
+window.StaffStore = StaffStore;

@@ -313,7 +313,8 @@ function openPatientSummary(patientId) {
   editBtn.textContent = 'Edit details';
   editBtn.addEventListener('click', () => {
     dialog.close();
-    openPatientEditForm(patient.id);
+    document.querySelector('.nav-item[data-view="accounts"]')?.click();
+    openAddPatientForm(PatientStore.getById(patient.id));
   });
 
   const toggleBtn = document.createElement('button');
@@ -352,14 +353,50 @@ function openPatientSummary(patientId) {
   dialog.showModal();
 }
 
-function openAddPatientForm() {
-  const form = document.getElementById('patient-form'); 
+// Opens the resident form: empty for a new resident, filled in when editing
+function openAddPatientForm(patient) {
+  const form = document.getElementById('patient-form');
   const errorEl = document.getElementById('patient-form-error');
   if (!form) return;
 
   form.reset(); // clears every field at once
   errorEl.hidden = true;
   errorEl.textContent = '';
+
+  const set = (id, value) => { document.getElementById(id).value = value ?? ''; };
+  const passwordField = document.getElementById('patient-password');
+  const d = (patient && patient.details) || {};
+  const ec = d.emergencyContact || {};
+
+  if (patient) {
+    document.getElementById('patient-form-title').textContent = 'Edit Patient';
+    set('patient-form-id', patient.id);
+    set('patient-name', patient.name);
+    set('patient-username', patient.username);
+    set('patient-address', patient.address);
+    set('patient-birthdate', d.birthdate);
+    set('patient-sex', d.sex);
+    set('patient-civil-status', d.civilStatus);
+    set('patient-contact', d.contactNumber);
+    set('patient-blood-type', d.bloodType);
+    set('patient-height', d.heightCm);
+    set('patient-weight', d.weightKg);
+    set('patient-allergies', (d.allergies || []).join(', '));
+    set('patient-conditions', (d.conditions || []).join(', '));
+    set('patient-meds', (d.maintenanceMeds || []).join(', '));
+    set('patient-ec-name', ec.name);
+    set('patient-ec-relationship', ec.relationship);
+    set('patient-ec-contact', ec.contactNumber);
+    set('patient-ec-address', ec.address);
+    document.getElementById('patient-ec-same').checked = !!ec.sameAsResident;
+    passwordField.required = false; // blank = keep the current password
+    passwordField.placeholder = 'Leave blank to keep current password';
+  } else {
+    document.getElementById('patient-form-title').textContent = 'Add Patient';
+    set('patient-form-id', '');
+    passwordField.required = true;
+    passwordField.placeholder = '';
+  }
 
   // Birthdate can't be in the future
   const now = new Date();
@@ -369,7 +406,7 @@ function openAddPatientForm() {
   // Grey out the emergency address when "Same as resident's address" is ticked
   const ecSame = document.getElementById('patient-ec-same');
   const ecAddress = document.getElementById('patient-ec-address');
-  ecAddress.disabled = false;
+  ecAddress.disabled = ecSame.checked;
   ecSame.onchange = () => { ecAddress.disabled = ecSame.checked; };
 
   form.hidden = false;
@@ -377,8 +414,8 @@ function openAddPatientForm() {
 }
 
 function closeAddPatientForm() {
-  const form = document.getElementById('patient-form');
-  if (form) form.hidden = true;
+  // In the Accounts tab the form stays open; "closing" just clears it for the next resident
+  openAddPatientForm();
 }
 
 function renderPatientsTable(searchQuery = '') {
@@ -817,9 +854,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const addPatientBtn = document.getElementById('add-patient-btn');
-  if (addPatientBtn) addPatientBtn.addEventListener('click', openAddPatientForm);
-
+    // Accounts tab: show the resident form, ready to fill in
+  document.addEventListener('kalinga:viewchange', (e) => {
+    if (e.detail.view === 'accounts') openAddPatientForm();
+  });
   const cancelPatientBtn = document.getElementById('patient-form-cancel');
   if (cancelPatientBtn) cancelPatientBtn.addEventListener('click', closeAddPatientForm);
 
@@ -860,8 +898,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!ValidationHelpers.isValidUsername(username)) {
         return showFormError('Username must be 3–32 characters using only letters, numbers, dots, underscores, or hyphens (no spaces).', 'patient-username');
       }
-      if (!password) return showFormError('Password is required for a new account.', 'patient-password');
-      if (password.length < 6) {
+      // When editing, the password is optional (blank = keep the current one)
+      const editingId = val('patient-form-id');
+      if (!editingId && !password) return showFormError('Password is required for a new account.', 'patient-password');
+      if (password && password.length < 6) {
         return showFormError('Password must be at least 6 characters long.', 'patient-password');
       }
       if (!birthdate || !ValidationHelpers.isValidBirthdate(birthdate)) {
@@ -891,7 +931,9 @@ document.addEventListener('DOMContentLoaded', () => {
       isSavingPatient = true;
       try {
         const computedAge = calcAge(birthdate);
-        const result = PatientStore.create({ username, password, name, age: computedAge ?? '', address });
+                const result = editingId
+          ? PatientStore.updateProfile(editingId, { username, name, address, password })
+          : PatientStore.create({ username, password, name, age: computedAge ?? '', address });
         if (!result.ok) {
           showFormError(result.error || 'Something went wrong.', 'patient-username');
           return;
@@ -899,7 +941,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Save the rest of the My Details info on the new account
         const ecSame = document.getElementById('patient-ec-same').checked;
-        PatientStore.updateDetails(result.patient.id, {
+        PatientStore.updateDetails(editingId || result.patient.id, {
           birthdate,
           sex,
           civilStatus: val('patient-civil-status'),
@@ -922,7 +964,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
         renderPatientsTable(curSearch);
         renderDashboardStats();
-        showToast('Patient account created (listed under Inactive until first login).');
+                if (editingId) {
+          // Edited: go back to the Patients list where staff started
+          document.querySelector('.nav-item[data-view="patients"]')?.click();
+          showToast('Patient updated.');
+        } else {
+          showToast('Patient account created (listed under Inactive until first login).');
+        }
       } finally {
         isSavingPatient = false;
       }
