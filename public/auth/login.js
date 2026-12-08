@@ -486,6 +486,30 @@ function validateCredentials(username, password) {
     };
   }
 
+  // Staff accounts created by admin
+  const staffAccount = typeof StaffStore !== 'undefined' ? StaffStore.getByUsername(username) : null;
+  if (staffAccount) {
+    if (staffAccount.password !== password) {
+      return { ok: false, error: 'Wrong username or password. Please try again.', clearPassword: true };
+    }
+    if (!staffAccount.active) {
+      return {
+        ok: false,
+        error: 'This account has been deactivated. Please contact the barangay administrator.',
+        clearPassword: true
+      };
+    }
+    return {
+      ok: true,
+      auth: {
+        username: username,
+        role: 'staff',
+        name: staffAccount.name,
+        patientId: null
+      }
+    };
+  }
+  
   const patient = typeof PatientStore !== 'undefined' ? PatientStore.getByUsername(username) : null;
   if (!patient) {
     return { ok: false, error: 'Wrong username or password. Please try again.', clearPassword: true };
