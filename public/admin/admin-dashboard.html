@@ -334,7 +334,19 @@
       <div class="section-card">
         <h2>Accounts</h2>
         <p class="section-sub">Create resident and staff accounts.</p>
-        <div id="accounts-content"></div>
+          <div class="account-type-picker" id="account-type-picker">
+          <p class="account-type-question">What kind of account are you creating?</p>
+          <div class="account-type-options">
+            <button type="button" class="account-type-option" id="choose-resident">
+              <span class="account-type-title">Resident</span>
+              <span class="account-type-desc">A patient of the health center. Includes personal, medical and emergency contact details.</span>
+            </button>
+            <button type="button" class="account-type-option" id="choose-staff">
+              <span class="account-type-title">Staff</span>
+              <span class="account-type-desc">A health center worker who manages residents, prescriptions and events.</span>
+            </button>
+          </div>
+        </div>
         <form id="patient-form" class="record-form" hidden>
           <input type="hidden" id="patient-form-id">
           <h3 id="patient-form-title">Add Patient</h3>
@@ -405,6 +417,21 @@
               </svg>
               <span>Cancel</span>
             </button>
+          </div>
+        </form>
+
+        <form id="staff-form" class="record-form" hidden>
+          <h3>New staff account</h3>
+          <div class="form-grid">
+            <div class="form-field"><label for="staff-name">Full name <span class="req">*</span></label><input type="text" id="staff-name" required></div>
+            <div class="form-field"><label for="staff-username">Username <span class="req">*</span></label><input type="text" id="staff-username" autocomplete="off" required></div>
+            <div class="form-field"><label for="staff-password">Password <span class="req">*</span></label><input type="text" id="staff-password" autocomplete="new-password" required></div>
+            <div class="form-field"><label for="staff-position">Position (optional)</label><input type="text" id="staff-position" placeholder="e.g. Barangay health worker"></div>
+          </div>
+          <p id="staff-form-error" class="error-message" hidden></p>
+          <div class="form-actions">
+            <button type="submit" class="primary-btn"><span>Create staff account</span></button>
+            <button type="button" class="ghost-btn" id="staff-form-cancel"><span>Cancel</span></button>
           </div>
         </form>
       </div>
