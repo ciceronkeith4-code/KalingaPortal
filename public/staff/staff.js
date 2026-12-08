@@ -377,8 +377,8 @@ function openAddPatientForm() {
 }
 
 function closeAddPatientForm() {
-  const form = document.getElementById('patient-form');
-  if (form) form.hidden = true;
+  // In the Accounts tab the form stays open; "closing" just clears it for the next resident
+  openAddPatientForm();
 }
 
 function renderPatientsTable(searchQuery = '') {
@@ -817,9 +817,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const addPatientBtn = document.getElementById('add-patient-btn');
-  if (addPatientBtn) addPatientBtn.addEventListener('click', openAddPatientForm);
-
+    // Accounts tab: show the resident form, ready to fill in
+  document.addEventListener('kalinga:viewchange', (e) => {
+    if (e.detail.view === 'accounts') openAddPatientForm();
+  });
   const cancelPatientBtn = document.getElementById('patient-form-cancel');
   if (cancelPatientBtn) cancelPatientBtn.addEventListener('click', closeAddPatientForm);
 
