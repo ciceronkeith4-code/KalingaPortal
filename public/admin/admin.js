@@ -233,6 +233,11 @@ function openPatientForm(patient) {
   const errorEl = document.getElementById('patient-form-error');
   if (!form) return;
 
+  // Show only the resident form (and jump to the Accounts tab when editing)
+  if (patient) document.querySelector('.nav-item[data-view="accounts"]')?.click();
+  document.getElementById('account-type-picker').hidden = true;
+  document.getElementById('staff-form').hidden = true;
+
   form.reset(); // clears every field at once
   errorEl.hidden = true;
   errorEl.textContent = '';
@@ -291,7 +296,9 @@ function openPatientForm(patient) {
 function closePatientForm() {
   const form = document.getElementById('patient-form');
   if (form) form.hidden = true;
+  document.getElementById('account-type-picker').hidden = false; // back to the Resident / Staff choice
 }
+
 
 document.addEventListener('DOMContentLoaded', () => {
   renderDashboardStats();
@@ -346,8 +353,39 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const addBtn = document.getElementById('add-patient-btn');
-  if (addBtn) addBtn.addEventListener('click', () => openPatientForm(null));
+    // Accounts tab: choose Resident or Staff
+  const staffForm = document.getElementById('staff-form');
+  const picker = document.getElementById('account-type-picker');
+  document.getElementById('choose-resident').addEventListener('click', () => openPatientForm(null));
+  document.getElementById('choose-staff').addEventListener('click', () => {
+    staffForm.reset();
+    document.getElementById('staff-form-error').hidden = true;
+    picker.hidden = true;
+    staffForm.hidden = false;
+    document.getElementById('staff-name').focus();
+  });
+  document.getElementById('staff-form-cancel').addEventListener('click', () => {
+    staffForm.hidden = true;
+    picker.hidden = false;
+  });
+  staffForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const errorEl = document.getElementById('staff-form-error');
+    const result = StaffStore.create({
+      name: document.getElementById('staff-name').value.trim(),
+      username: document.getElementById('staff-username').value.trim(),
+      password: document.getElementById('staff-password').value,
+      position: document.getElementById('staff-position').value.trim()
+    });
+    if (!result.ok) {
+      errorEl.textContent = result.error;
+      errorEl.hidden = false;
+      return;
+    }
+    staffForm.hidden = true;
+    picker.hidden = false;
+    showToast('Staff account created.');
+  });
 
   const cancelBtn = document.getElementById('patient-form-cancel');
   if (cancelBtn) cancelBtn.addEventListener('click', closePatientForm);
