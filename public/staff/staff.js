@@ -1,38 +1,24 @@
-function statusPill(text, className) {
-  const span = document.createElement('span');
-  span.className = `status-pill ${className}`;
-  span.textContent = text;
-  return span;
-}
+/**
+ * Staff Dashboard Controller (Pre-Database Prototype)
+ * Handles patient registry, prescription creation with image upload preview,
+ * health event management, edit/deletion/account-status approval requests,
+ * own activity logs, and inactive account protection.
+ */
 
-function renderDashboardStats() {
-  const patients = PatientStore.getAll();
-  const allRx = PatientStore.getAllPrescriptions(); 
-
-  const activeEl = document.getElementById('stat-active-patients');
-  const pendingRxEl = document.getElementById('stat-pending-rx');
-  const archivedEl = document.getElementById('stat-archived-patients');
-  const apptEl = document.getElementById('stat-total-appointments');
-
-  if (activeEl) activeEl.textContent = patients.filter((p) => !p.archived).length;
-    const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  if (pendingRxEl) pendingRxEl.textContent = allRx.filter((rx) => rx.dateGiven === todayStr).length;
-  if (archivedEl) archivedEl.textContent = patients.filter((p) => p.archived).length;
-  if (apptEl) apptEl.textContent = EventStore.getUpcoming(todayStr).length;
-}
-  
 let patientsActiveTab = 'active';
-
+let staffReqTab = 'all';
 const INACTIVE_AFTER_MONTHS = 6;
+const MAX_RX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB for browser localStorage safety
+const ALLOWED_RX_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+let pendingRxPhoto = null; // { dataUrl, name, size, type }
 
 const PATIENT_TAB_HINTS = {
   active: 'Logged in within the last 6 months.',
-  inactive: 'No login in the last 6 months (or never). They can still log in. Review and decide whether to deactivate.',
-  archived: 'Turned off by staff. These residents cannot log in until activated again.'
+  inactive: 'No login in the last 6 months (or never). They can still log in. Submit a status request for deactivation.',
+  archived: 'Deactivated via Admin approval. Residents cannot log in until reactivated.'
 };
 
-// Logged in within the last 6 months? (never logged in = not recent)
 function isRecentlyActive(patient) {
   if (!patient.lastLogin) return false;
   const cutoff = new Date();
@@ -40,7 +26,6 @@ function isRecentlyActive(patient) {
   return new Date(patient.lastLogin) >= cutoff;
 }
 
-// Which tab a patient belongs to: 'active', 'inactive' or 'archived' (shown as "Deactivated")
 function patientTabOf(patient) {
   if (patient.archived) return 'archived';
   return isRecentlyActive(patient) ? 'active' : 'inactive';
@@ -52,12 +37,11 @@ function formatLastLogin(iso) {
 }
 
 function getInitials(patient) {
-  return (patient.name || patient.username)
+  return (patient.name || patient.username || '?')
     .split(' ').filter(Boolean).slice(0, 2)
     .map((word) => word[0].toUpperCase()).join('');
 }
 
-// e.g. "34 yrs · Female" (age comes from the birthdate)
 function patientAgeSex(patient) {
   const d = patient.details || {};
   const age = calcAge(d.birthdate);
@@ -67,364 +51,179 @@ function patientAgeSex(patient) {
   return parts.join(' · ') || 'No details yet';
 }
 
-// Small colored status badge with a word (not color only)
-function makeStatusBadge(kind, text) {
-  const badge = document.createElement('span');
-  badge.className = `patient-status patient-status--${kind}`;
-  badge.textContent = text;
-  return badge;
-}
-
-// "Penicillin, Shrimp" -> ["Penicillin", "Shrimp"]
 function splitList(text) {
   return text.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-// Staff form to edit a resident's My Details (residents can only view)
-function openPatientEditForm(patientId) {
-  const patient = PatientStore.getById(patientId);
-  if (!patient) return;
-  const d = patient.details || {};
-  const ec = d.emergencyContact || {};
-  const title = patient.name || patient.username;
+/* ==========================================================================
+   Staff Account Active / Inactive Guard
+   ========================================================================== */
+function applyStaffAccountAccessGuard() {
+  const active = typeof isCurrentStaffActive === 'function' ? isCurrentStaffActive() : true;
+  const staffRec = typeof getCurrentStaffRecord === 'function' ? getCurrentStaffRecord() : null;
 
-  const dialog = document.createElement('dialog');
-  dialog.className = 'patient-summary patient-edit';
-  dialog.setAttribute('aria-label', `Edit details for ${title}`);
-  dialog.innerHTML = `
-    <form class="patient-edit-form">
-      <h3 class="patient-summary-name">Edit details</h3>
-      <p class="patient-cell-sub patient-edit-for"></p>
-
-      <fieldset>
-        <legend>Personal information</legend>
-        <div class="patient-edit-grid">
-          <label>Birthdate<input type="date" name="birthdate"></label>
-          <label>Sex<select name="sex"><option value="">Select</option><option>Female</option><option>Male</option></select></label>
-          <label>Civil status<select name="civilStatus"><option value="">Select</option><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option></select></label>
-          <label>Contact number<input type="tel" name="contactNumber" placeholder="e.g. 0917 123 4567"></label>
-          <label class="full">Home address<input type="text" name="address"></label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Medical information</legend>
-        <div class="patient-edit-grid">
-          <label>Blood type<select name="bloodType"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
-          <label>Height (cm)<input type="number" name="heightCm" min="30" max="250"></label>
-          <label>Weight (kg)<input type="number" name="weightKg" min="1" max="300" step="0.1"></label>
-          <label class="full">Allergies <span class="hint">(separate with commas)</span><input type="text" name="allergies" placeholder="e.g. Penicillin, Shrimp"></label>
-          <label class="full">Existing conditions <span class="hint">(separate with commas)</span><input type="text" name="conditions"></label>
-          <label class="full">Maintenance medicines <span class="hint">(separate with commas)</span><input type="text" name="maintenanceMeds"></label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Emergency contact</legend>
-        <div class="patient-edit-grid">
-          <label>Name<input type="text" name="ecName"></label>
-          <label>Relationship<input type="text" name="ecRelationship" placeholder="e.g. Husband"></label>
-          <label>Contact number<input type="tel" name="ecContactNumber"></label>
-          <label class="check full"><input type="checkbox" name="ecSame"> Same as resident's address</label>
-          <label class="full">Address<input type="text" name="ecAddress"></label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Photo</legend>
-        <input type="file" disabled aria-describedby="photo-note">
-        <p class="hint" id="photo-note">Photo upload will be available once the system's server (backend) is ready.</p>
-      </fieldset>
-
-      <p class="error-message patient-edit-error" role="alert" hidden></p>
-
-      <div class="patient-summary-actions patient-edit-actions">
-        <button type="submit" class="rx-btn">Save changes</button>
-        <button type="button" class="rx-btn" data-cancel>Cancel</button>
-      </div>
-    </form>`;
-
-  const form = dialog.querySelector('form');
-  const f = form.elements;
-  const editErr = dialog.querySelector('.patient-edit-error');
-  dialog.querySelector('.patient-edit-for').textContent = title;
-
-  // Fill in what's already saved (using .value keeps it safe from injected HTML)
-  const now = new Date();
-  f.birthdate.max = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  f.birthdate.value = d.birthdate || '';
-  f.sex.value = d.sex || '';
-  f.civilStatus.value = d.civilStatus || '';
-  f.contactNumber.value = d.contactNumber || '';
-  f.address.value = patient.address || '';
-  f.bloodType.value = d.bloodType || '';
-  f.heightCm.value = d.heightCm || '';
-  f.weightKg.value = d.weightKg || '';
-  f.allergies.value = (d.allergies || []).join(', ');
-  f.conditions.value = (d.conditions || []).join(', ');
-  f.maintenanceMeds.value = (d.maintenanceMeds || []).join(', ');
-  f.ecName.value = ec.name || '';
-  f.ecRelationship.value = ec.relationship || '';
-  f.ecContactNumber.value = ec.contactNumber || '';
-  f.ecSame.checked = !!ec.sameAsResident;
-  f.ecAddress.value = ec.address || '';
-
-  // Grey out the emergency address when "Same as resident's address" is ticked
-  const syncEcAddress = () => { f.ecAddress.disabled = f.ecSame.checked; };
-  f.ecSame.addEventListener('change', syncEcAddress);
-  syncEcAddress();
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (editErr) {
-      editErr.hidden = true;
-      editErr.textContent = '';
-    }
-    const failEdit = (msg, field) => {
-      if (editErr) {
-        editErr.textContent = msg;
-        editErr.hidden = false;
-      } else {
-        showToast(msg);
-      }
-      if (field) field.focus();
-    };
-
-    const birthdate = f.birthdate.value.trim();
-    const contactNumber = f.contactNumber.value.trim();
-    const ecContactNumber = f.ecContactNumber.value.trim();
-    const heightRaw = f.heightCm.value.trim();
-    const weightRaw = f.weightKg.value.trim();
-
-    if (birthdate && !ValidationHelpers.isValidBirthdate(birthdate)) {
-      return failEdit('Please enter a valid birthdate (not in the future).', f.birthdate);
-    }
-    if (contactNumber && !ValidationHelpers.isValidPhone(contactNumber)) {
-      return failEdit('Please enter a valid contact number (7–15 digits).', f.contactNumber);
-    }
-    if (ecContactNumber && !ValidationHelpers.isValidPhone(ecContactNumber)) {
-      return failEdit('Please enter a valid emergency contact number (7–15 digits).', f.ecContactNumber);
-    }
-    if (heightRaw) {
-      const h = Number(heightRaw);
-      if (Number.isNaN(h) || h < 30 || h > 250) {
-        return failEdit('Height must be between 30 and 250 cm.', f.heightCm);
-      }
-    }
-    if (weightRaw) {
-      const w = Number(weightRaw);
-      if (Number.isNaN(w) || w < 1 || w > 300) {
-        return failEdit('Weight must be between 1 and 300 kg.', f.weightKg);
-      }
-    }
-
-    const result = PatientStore.updateDetails(patient.id, {
-      birthdate,
-      sex: f.sex.value,
-      civilStatus: f.civilStatus.value,
-      contactNumber,
-      address: f.address.value.trim(),
-      bloodType: f.bloodType.value,
-      heightCm: heightRaw ? Number(heightRaw) : null,
-      weightKg: weightRaw ? Number(weightRaw) : null,
-      allergies: splitList(f.allergies.value),
-      conditions: splitList(f.conditions.value),
-      maintenanceMeds: splitList(f.maintenanceMeds.value),
-      emergencyContact: {
-        name: f.ecName.value.trim(),
-        relationship: f.ecRelationship.value.trim(),
-        contactNumber: ecContactNumber,
-        sameAsResident: f.ecSame.checked,
-        address: f.ecSame.checked ? '' : f.ecAddress.value.trim()
-      }
-    });
-    if (!result.ok) {
-      return failEdit(result.error);
-    }
-    dialog.close();
-    renderPatientsTable(document.getElementById('patients-table-search')?.value.trim() || '');
-    showToast('Details saved.');
-  });
-
-  dialog.querySelector('[data-cancel]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => dialog.remove());
-  document.body.appendChild(dialog);
-  dialog.showModal();
-}
-
-// Simple pop-up with a quick summary of one patient (staff)
-function openPatientSummary(patientId) {
-  const patient = PatientStore.getById(patientId);
-  if (!patient) return;
-  const d = patient.details || {};
-  const ec = d.emergencyContact || {};
-  const title = patient.name || patient.username;
-
-  const dialog = document.createElement('dialog');
-  dialog.className = 'patient-summary';
-  dialog.setAttribute('aria-label', `Summary for ${title}`);
-
-  // Header: initials, name, age and sex
-  const head = document.createElement('div');
-  head.className = 'patient-summary-head';
-  const avatar = document.createElement('span');
-  avatar.className = 'patient-avatar patient-avatar--large';
-  avatar.setAttribute('aria-hidden', 'true');
-  avatar.textContent = getInitials(patient);
-  const headText = document.createElement('div');
-  const nameEl = document.createElement('h3');
-  nameEl.className = 'patient-summary-name';
-  nameEl.textContent = title;
-  const subEl = document.createElement('p');
-  subEl.className = 'patient-cell-sub';
-  subEl.textContent = patientAgeSex(patient);
-  headText.append(nameEl, subEl);
-  head.append(avatar, headText);
-  dialog.appendChild(head);
-
-  // Rows of simple information
-  const rows = document.createElement('dl');
-  rows.className = 'patient-summary-rows';
-  const addRow = (label, value, extraClass) => {
-    const dt = document.createElement('dt');
-    dt.textContent = label;
-    const dd = document.createElement('dd');
-    dd.textContent = value || 'Not recorded';
-    if (extraClass) dd.className = extraClass;
-    rows.append(dt, dd);
-  };
-  addRow('Can log in', patient.archived ? 'No (deactivated)' : 'Yes');
-  addRow('Last login', formatLastLogin(patient.lastLogin));
-  addRow('Address', patient.address);
-  addRow('Contact number', d.contactNumber);
-  const allergies = (d.allergies || []).join(', ');
-  addRow('Allergies', allergies ? `⚠ ${allergies}` : 'None recorded', allergies ? 'patient-summary-alert' : '');
-  const ecText = ec.name ? `${ec.name}${ec.contactNumber ? ' · ' + ec.contactNumber : ''}` : '';
-  addRow('Emergency contact', ecText);
-  dialog.appendChild(rows);
-
-  // Buttons
-  const actions = document.createElement('div');
-  actions.className = 'patient-summary-actions';
-
-  const editBtn = document.createElement('button');
-  editBtn.type = 'button';
-  editBtn.className = 'rx-btn';
-  editBtn.textContent = 'Edit details';
-  editBtn.addEventListener('click', () => {
-    dialog.close();
-    document.querySelector('.nav-item[data-view="accounts"]')?.click();
-    openAddPatientForm(PatientStore.getById(patient.id));
-  });
-
-  const toggleBtn = document.createElement('button');
-  toggleBtn.type = 'button';
-  toggleBtn.className = 'rx-btn' + (patient.archived ? '' : ' patient-summary-danger');
-  toggleBtn.textContent = patient.archived ? 'Activate' : 'Deactivate';
-  toggleBtn.addEventListener('click', async () => {
-    const willDeactivate = !patient.archived;
-    dialog.close(); // close first, so the confirm box can be clicked
-    const ok = await confirmDialog({
-      title: willDeactivate ? 'Deactivate account?' : 'Activate account?',
-      message: willDeactivate
-        ? `${title} will not be able to log in until the account is activated again. Their records are kept.`
-        : `${title} will be able to log in again.`,
-      confirmLabel: willDeactivate ? 'Yes, deactivate' : 'Yes, activate',
-      danger: willDeactivate
-    });
-    if (!ok) return;
-    PatientStore.setArchived(patient.id, willDeactivate);
-    renderPatientsTable(document.getElementById('patients-table-search')?.value.trim() || '');
-    renderDashboardStats();
-    showToast(willDeactivate ? 'Account deactivated.' : 'Account activated.');
-  });
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'rx-btn';
-  closeBtn.textContent = 'Close';
-  closeBtn.addEventListener('click', () => dialog.close());
-
-  actions.append(editBtn, toggleBtn, closeBtn);
-  dialog.appendChild(actions);
-
-  dialog.addEventListener('close', () => dialog.remove());
-  document.body.appendChild(dialog);
-  dialog.showModal();
-}
-
-// Opens the resident form: empty for a new resident, filled in when editing
-function openAddPatientForm(patient) {
-  const form = document.getElementById('patient-form');
-  const errorEl = document.getElementById('patient-form-error');
-  if (!form) return;
-
-  form.reset(); // clears every field at once
-  errorEl.hidden = true;
-  errorEl.textContent = '';
-
-  const set = (id, value) => { document.getElementById(id).value = value ?? ''; };
-  const passwordField = document.getElementById('patient-password');
-  const d = (patient && patient.details) || {};
-  const ec = d.emergencyContact || {};
-
-  if (patient) {
-    document.getElementById('patient-form-title').textContent = 'Edit Patient';
-    set('patient-form-id', patient.id);
-    set('patient-name', patient.name);
-    set('patient-username', patient.username);
-    set('patient-address', patient.address);
-    set('patient-birthdate', d.birthdate);
-    set('patient-sex', d.sex);
-    set('patient-civil-status', d.civilStatus);
-    set('patient-contact', d.contactNumber);
-    set('patient-blood-type', d.bloodType);
-    set('patient-height', d.heightCm);
-    set('patient-weight', d.weightKg);
-    set('patient-allergies', (d.allergies || []).join(', '));
-    set('patient-conditions', (d.conditions || []).join(', '));
-    set('patient-meds', (d.maintenanceMeds || []).join(', '));
-    set('patient-ec-name', ec.name);
-    set('patient-ec-relationship', ec.relationship);
-    set('patient-ec-contact', ec.contactNumber);
-    set('patient-ec-address', ec.address);
-    document.getElementById('patient-ec-same').checked = !!ec.sameAsResident;
-    passwordField.required = false; // blank = keep the current password
-    passwordField.placeholder = 'Leave blank to keep current password';
-  } else {
-    document.getElementById('patient-form-title').textContent = 'Add Patient';
-    set('patient-form-id', '');
-    passwordField.required = true;
-    passwordField.placeholder = '';
+  const topbarPill = document.getElementById('staff-topbar-status-pill');
+  if (topbarPill) {
+    topbarPill.className = `kp-badge kp-badge--${active ? 'active' : 'inactive'}`;
+    topbarPill.textContent = active ? 'Active' : 'Inactive';
   }
 
-  // Birthdate can't be in the future
-  const now = new Date();
-  document.getElementById('patient-birthdate').max =
-    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const banner = document.getElementById('staff-inactive-banner');
+  if (banner) banner.hidden = active;
 
-  // Grey out the emergency address when "Same as resident's address" is ticked
-  const ecSame = document.getElementById('patient-ec-same');
-  const ecAddress = document.getElementById('patient-ec-address');
-  ecAddress.disabled = ecSame.checked;
-  ecSame.onchange = () => { ecAddress.disabled = ecSame.checked; };
+  const cardBadge = document.getElementById('staff-status-card-badge');
+  const cardMeta = document.getElementById('staff-status-card-meta');
+  if (cardBadge) {
+    cardBadge.innerHTML = '';
+    cardBadge.appendChild(makeStatusBadge(active ? 'Active' : 'Inactive'));
+  }
+  if (cardMeta && staffRec) {
+    cardMeta.textContent = `${staffRec.name} (${staffRec.staffCode || staffRec.id}) · @${staffRec.username} · ${staffRec.position || 'Health Staff'}`;
+  }
 
-  form.hidden = false;
-  document.getElementById('patient-name').focus();
+  // Restrict access to protected Staff sections when Inactive (while keeping records & history visible in logs/requests)
+  document.querySelectorAll('.view[data-protected-staff="true"]').forEach((viewEl) => {
+    let lockPanel = viewEl.querySelector('.staff-locked-overlay-card');
+    const contentCard = viewEl.querySelector('.section-card');
+    if (!active) {
+      if (contentCard) contentCard.hidden = true;
+      if (!lockPanel) {
+        lockPanel = document.createElement('div');
+        lockPanel.className = 'section-card staff-locked-overlay-card';
+        lockPanel.innerHTML = `
+          <h2>Access Restricted (Account Inactive)</h2>
+          <p class="section-sub">Your staff account is currently marked <strong>Inactive</strong> by the Administrator. Protected workspace actions are disabled until your account is reactivated. Existing records and your activity history remain preserved.</p>
+          <div class="form-actions">
+            <button type="button" class="primary-btn staff-lock-req-btn">Request Account Activation</button>
+            <button type="button" class="ghost-btn staff-lock-logs-btn">View My Activity Logs</button>
+          </div>
+        `;
+        lockPanel.querySelector('.staff-lock-req-btn').addEventListener('click', () => {
+          switchView('requests');
+          if (staffRec) openStaffStatusRequestModal(staffRec, refreshAllStaffViews);
+        });
+        lockPanel.querySelector('.staff-lock-logs-btn').addEventListener('click', () => switchView('activity-logs'));
+        viewEl.appendChild(lockPanel);
+      }
+      lockPanel.hidden = false;
+    } else {
+      if (contentCard) contentCard.hidden = false;
+      if (lockPanel) lockPanel.hidden = true;
+    }
+  });
 }
 
-function closeAddPatientForm() {
-  // In the Accounts tab the form stays open; "closing" just clears it for the next resident
-  openAddPatientForm();
+/* ==========================================================================
+   1. Dashboard Overview
+   ========================================================================== */
+function renderDashboardStats() {
+  const patients = PatientService.getAll();
+  const allRx = PrescriptionService.getAll();
+  const todayStr = ValidationHelpers.getLocalTodayISO();
+
+  const activeEl = document.getElementById('stat-active-patients');
+  const pendingRxEl = document.getElementById('stat-pending-rx');
+  const archivedEl = document.getElementById('stat-archived-patients');
+  const apptEl = document.getElementById('stat-total-appointments');
+
+  if (activeEl) activeEl.textContent = patients.filter((p) => !p.archived).length;
+  if (pendingRxEl) pendingRxEl.textContent = allRx.filter((rx) => rx.dateGiven === todayStr).length;
+  if (archivedEl) archivedEl.textContent = patients.filter((p) => p.archived).length;
+  if (apptEl) apptEl.textContent = EventService.getUpcoming(todayStr).length;
+
+  renderStaffDashboardActivity();
+  renderStaffDashboardRequests();
+  updateStaffNavBadge();
 }
 
+function updateStaffNavBadge() {
+  if (!session) return;
+  const myPending = RequestService.getByRequester(session.username).filter((r) => r.status === 'pending').length;
+  const badge = document.getElementById('staff-nav-req-badge');
+  if (badge) {
+    badge.textContent = myPending > 99 ? '99+' : String(myPending);
+    badge.hidden = myPending === 0;
+  }
+}
+
+function renderStaffDashboardActivity() {
+  const container = document.getElementById('staff-dash-activity-list');
+  if (!container || !session) return;
+  const logs = ActivityLogService.getByUser(session.username).slice(0, 5);
+  container.innerHTML = '';
+
+  if (logs.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No recent activity yet. Actions you perform will be logged here.';
+    container.appendChild(empty);
+    return;
+  }
+
+  const list = document.createElement('div');
+  list.className = 'recent-activity-list';
+  logs.forEach((act) => {
+    const row = document.createElement('div');
+    row.className = 'recent-activity-item';
+    const main = document.createElement('div');
+    main.className = 'recent-activity-main';
+    const t = document.createElement('div');
+    t.className = 'recent-activity-title';
+    t.textContent = act.activity;
+    const s = document.createElement('div');
+    s.className = 'recent-activity-sub';
+    s.textContent = `${act.module} · ${act.date} ${act.time}`;
+    main.append(t, s);
+    row.append(main, makeStatusBadge(act.status || 'Completed'));
+    list.appendChild(row);
+  });
+  container.appendChild(list);
+}
+
+function renderStaffDashboardRequests() {
+  const container = document.getElementById('staff-dash-requests-list');
+  if (!container || !session) return;
+  const reqs = RequestService.getByRequester(session.username).slice(0, 5);
+  container.innerHTML = '';
+
+  if (reqs.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No submitted requests yet.';
+    container.appendChild(empty);
+    return;
+  }
+
+  const list = document.createElement('div');
+  list.className = 'recent-activity-list';
+  reqs.forEach((req) => {
+    const row = document.createElement('div');
+    row.className = 'recent-activity-item';
+    const main = document.createElement('div');
+    main.className = 'recent-activity-main';
+    const t = document.createElement('div');
+    t.className = 'recent-activity-title';
+    t.textContent = `${req.requestCode} · ${req.typeLabel}`;
+    const s = document.createElement('div');
+    s.className = 'recent-activity-sub';
+    s.textContent = `${req.targetLabel} · ${req.reason}`;
+    main.append(t, s);
+    row.append(main, makeStatusBadge(req.status));
+    list.appendChild(row);
+  });
+  container.appendChild(list);
+}
+
+/* ==========================================================================
+   2. Patients Registry (Staff)
+   ========================================================================== */
 function renderPatientsTable(searchQuery = '') {
   const tbody = document.getElementById('patients-table-body');
   const emptyEl = document.getElementById('patients-empty');
   const countBadge = document.getElementById('patients-records-count');
   if (!tbody) return;
 
-  const allPatients = PatientStore.getAll();
+  const allPatients = PatientService.getAll();
   ['active', 'inactive', 'archived'].forEach((tab) => {
     const el = document.getElementById(`patients-tab-count-${tab}`);
     if (el) el.textContent = allPatients.filter((p) => patientTabOf(p) === tab).length;
@@ -441,6 +240,7 @@ function renderPatientsTable(searchQuery = '') {
     patients = patients.filter((p) =>
       (p.name && p.name.toLowerCase().includes(q)) ||
       (p.username && p.username.toLowerCase().includes(q)) ||
+      (p.patientCode && p.patientCode.toLowerCase().includes(q)) ||
       (p.address && p.address.toLowerCase().includes(q))
     );
   }
@@ -457,10 +257,12 @@ function renderPatientsTable(searchQuery = '') {
     if (emptyEl) {
       emptyEl.hidden = false;
       emptyEl.style.display = 'flex';
-      const msgNode = emptyEl.querySelector('.empty-state-msg') || emptyEl.lastChild;
-      msgNode.textContent = searchQuery
-        ? `No patients found matching "${searchQuery}".`
-        : `No ${tabLabel} patients.`;
+      const msgNode = emptyEl.querySelector('.empty-state-msg');
+      if (msgNode) {
+        msgNode.textContent = searchQuery
+          ? `No patients found matching "${searchQuery}".`
+          : `No ${tabLabel} patients.`;
+      }
     }
     return;
   }
@@ -470,28 +272,33 @@ function renderPatientsTable(searchQuery = '') {
   }
 
   patients.forEach((patient) => {
+    const pendingEdit = RequestService.getPendingForRecord('edit_request', patient.id);
+    const pendingStatus = RequestService.getPendingForRecord('patient_status', patient.id);
+
     const tr = document.createElement('tr');
     tr.className = 'patient-row-clickable';
-    tr.tabIndex = 0; // reachable with the keyboard
-    tr.title = 'Click to see a quick summary';
-    const open = () => openPatientSummary(patient.id);
-    tr.addEventListener('click', open);
+    tr.tabIndex = 0;
+    const openDetail = () => showPatientDetailsModal(patient, { onUpdate: refreshAllStaffViews });
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openDetail();
+    });
     tr.addEventListener('keydown', (e) => {
+      if (e.target.closest('button')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        open();
+        openDetail();
       }
     });
 
-    // Name: initials + name + age/sex
+    // Name
     const nameTd = document.createElement('td');
-    nameTd.className = 'col-name';
-    nameTd.dataset.label = 'Name';
+    nameTd.className = 'col-align-left';
+    nameTd.dataset.label = 'Patient Info';
     const cell = document.createElement('div');
     cell.className = 'patient-cell';
     const avatar = document.createElement('span');
     avatar.className = 'patient-avatar';
-    avatar.setAttribute('aria-hidden', 'true');
     avatar.textContent = getInitials(patient);
     const text = document.createElement('div');
     const nameEl = document.createElement('div');
@@ -499,31 +306,222 @@ function renderPatientsTable(searchQuery = '') {
     nameEl.textContent = patient.name || patient.username;
     const subEl = document.createElement('div');
     subEl.className = 'patient-cell-sub';
-    subEl.textContent = patientAgeSex(patient);
+    subEl.textContent = `${patient.patientCode || patient.id} · ${patientAgeSex(patient)}`;
     text.append(nameEl, subEl);
     cell.append(avatar, text);
     nameTd.appendChild(cell);
     tr.appendChild(nameTd);
 
-    // Last login
+    // Last Login
     const loginTd = document.createElement('td');
-    loginTd.className = 'col-last-login';
-    loginTd.dataset.label = 'Last login';
+    loginTd.dataset.label = 'Last Login';
+    loginTd.className = 'col-align-left cell-nowrap';
     loginTd.textContent = formatLastLogin(patient.lastLogin);
     tr.appendChild(loginTd);
 
-    // Status: Deactivated rows also show Active / Inactive
+    // Account Status (separate from Request Status)
     const statusTd = document.createElement('td');
-    statusTd.className = 'col-status';
+    statusTd.className = 'col-align-center';
     statusTd.dataset.label = 'Status';
-    if (patient.archived) statusTd.appendChild(makeStatusBadge('deactivated', 'Deactivated'));
-    statusTd.appendChild(isRecentlyActive(patient)
-      ? makeStatusBadge('active', 'Active')
-      : makeStatusBadge('inactive', 'Inactive'));
+    statusTd.appendChild(makeStatusBadge(patient.archived ? 'Inactive' : (isRecentlyActive(patient) ? 'Active' : 'Inactive')));
     tr.appendChild(statusTd);
- 
+
+    // Request Status
+    const latestReq = RequestService.getForRecord('patient', patient.id)[0] || null;
+    const reqTd = document.createElement('td');
+    reqTd.className = 'col-align-center';
+    reqTd.dataset.label = 'Request Status';
+    if (pendingStatus || pendingEdit) {
+      reqTd.appendChild(makeStatusBadge('Pending', pendingStatus ? 'Status Pending' : 'Edit Pending'));
+    } else if (latestReq) {
+      reqTd.appendChild(makeStatusBadge(latestReq.status));
+    } else {
+      reqTd.appendChild(makeStatusBadge('None', 'No Requests'));
+    }
+    tr.appendChild(reqTd);
+
+    // Actions
+    const actionsTd = document.createElement('td');
+    actionsTd.className = 'actions-cell col-align-center';
+    actionsTd.dataset.label = 'Actions';
+
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'ghost-btn kp-btn-sm';
+    viewBtn.textContent = 'View';
+    viewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openDetail();
+    });
+
+    const editReqBtn = document.createElement('button');
+    editReqBtn.type = 'button';
+    editReqBtn.className = 'ghost-btn kp-btn-sm';
+    editReqBtn.textContent = 'Req. Edit';
+    editReqBtn.title = 'Submit Edit Request';
+    editReqBtn.disabled = !!pendingEdit;
+    editReqBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openEditRequestModal('patient', patient, refreshAllStaffViews);
+    });
+
+    const statusReqBtn = document.createElement('button');
+    statusReqBtn.type = 'button';
+    statusReqBtn.className = 'ghost-btn kp-btn-sm';
+    statusReqBtn.textContent = 'Req. Status';
+    statusReqBtn.title = patient.archived ? 'Request Activation' : 'Request Deactivation';
+    statusReqBtn.disabled = !!pendingStatus;
+    statusReqBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openPatientStatusRequestModal(patient, patient.archived ? 'activate' : 'deactivate', refreshAllStaffViews);
+    });
+
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'actions-row';
+    actionsRow.append(viewBtn, editReqBtn, statusReqBtn);
+    actionsTd.appendChild(actionsRow);
+    tr.appendChild(actionsTd);
     tbody.appendChild(tr);
   });
+}
+
+/* ==========================================================================
+   3. Accounts Form (Add Patient)
+   ========================================================================== */
+function openAddPatientForm() {
+  const form = document.getElementById('patient-form');
+  const errorEl = document.getElementById('patient-form-error');
+  if (!form) return;
+  form.reset();
+  if (errorEl) {
+    errorEl.hidden = true;
+    errorEl.textContent = '';
+  }
+  document.getElementById('patient-form-title').textContent = 'Add Patient';
+  document.getElementById('patient-form-id').value = '';
+  document.getElementById('patient-password').required = true;
+  document.getElementById('patient-birthdate').max = ValidationHelpers.getLocalTodayISO();
+  const ecSame = document.getElementById('patient-ec-same');
+  const ecAddress = document.getElementById('patient-ec-address');
+  ecAddress.disabled = ecSame.checked;
+  ecSame.onchange = () => { ecAddress.disabled = ecSame.checked; };
+}
+
+/* ==========================================================================
+   4. Prescriptions + Image Upload (Phase 5)
+   ========================================================================== */
+function setupPrescriptionPhotoUpload() {
+  const dropzone = document.getElementById('rx-dropzone');
+  const fileInput = document.getElementById('rx-photo-input');
+  const emptyView = document.getElementById('rx-dropzone-empty');
+  const previewCard = document.getElementById('rx-preview-card');
+  const previewImg = document.getElementById('rx-preview-img');
+  const filenameEl = document.getElementById('rx-preview-filename');
+  const filesizeEl = document.getElementById('rx-preview-filesize');
+  const replaceBtn = document.getElementById('rx-replace-photo-btn');
+  const removeBtn = document.getElementById('rx-remove-photo-btn');
+  const errorEl = document.getElementById('rx-photo-error');
+  if (!dropzone || !fileInput) return;
+
+  function showPhotoError(msg) {
+    if (!errorEl) return;
+    errorEl.textContent = msg;
+    errorEl.hidden = false;
+  }
+
+  function clearPhotoError() {
+    if (!errorEl) return;
+    errorEl.textContent = '';
+    errorEl.hidden = true;
+  }
+
+  function clearSelectedPhoto() {
+    pendingRxPhoto = null;
+    fileInput.value = '';
+    if (previewImg) previewImg.src = '';
+    if (previewCard) previewCard.hidden = true;
+    if (emptyView) emptyView.hidden = false;
+    clearPhotoError();
+  }
+
+  function handleFile(file) {
+    clearPhotoError();
+    if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const validMime = ALLOWED_RX_TYPES.includes(file.type);
+    const validExt = ['jpg', 'jpeg', 'png', 'webp'].includes(ext);
+    if (!validMime && !validExt) {
+      showPhotoError('Unsupported file format. Please upload a JPG, JPEG, PNG, or WEBP image.');
+      fileInput.value = '';
+      return;
+    }
+    if (file.size > MAX_RX_IMAGE_BYTES) {
+      showPhotoError(`File is too large (${formatBytes(file.size)}). Maximum allowed size is 2 MB.`);
+      fileInput.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingRxPhoto = {
+        dataUrl: reader.result,
+        name: file.name,
+        size: file.size,
+        type: file.type || `image/${ext === 'jpg' ? 'jpeg' : ext}`
+      };
+      if (previewImg) previewImg.src = reader.result;
+      if (filenameEl) filenameEl.textContent = file.name;
+      if (filesizeEl) filesizeEl.textContent = `${formatBytes(file.size)} · Ready to attach`;
+      if (emptyView) emptyView.hidden = true;
+      if (previewCard) previewCard.hidden = false;
+    };
+    reader.onerror = () => {
+      showPhotoError('Failed to read image file. Please try another file.');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  dropzone.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    fileInput.click();
+  });
+  dropzone.addEventListener('keydown', (e) => {
+    if (e.target.closest('button')) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+
+  dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('is-dragover');
+  });
+  dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('is-dragover');
+  });
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('is-dragover');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) handleFile(file);
+  });
+
+  replaceBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+  removeBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    clearSelectedPhoto();
+  });
+
+  return { clearSelectedPhoto };
 }
 
 function setupPatientSearchAutocomplete(searchInputId, hiddenInputId, clearBtnId, listContainerId) {
@@ -534,7 +532,7 @@ function setupPatientSearchAutocomplete(searchInputId, hiddenInputId, clearBtnId
   if (!searchInput || !hiddenInput || !listContainer) return;
 
   function renderList(query = '') {
-    const active = PatientStore.getActive();
+    const active = PatientService.getActive();
     let filtered = active;
     if (query) {
       const q = query.toLowerCase();
@@ -557,68 +555,46 @@ function setupPatientSearchAutocomplete(searchInputId, hiddenInputId, clearBtnId
     filtered.forEach((patient) => {
       const item = document.createElement('div');
       item.className = 'patient-autocomplete-item';
-
       const nameSpan = document.createElement('span');
       nameSpan.className = 'patient-auto-name';
       nameSpan.textContent = patient.name || patient.username;
-
       const userSpan = document.createElement('span');
       userSpan.className = 'patient-auto-user';
       userSpan.textContent = `@${patient.username}`;
-
-      item.appendChild(nameSpan);
-      item.appendChild(userSpan);
+      item.append(nameSpan, userSpan);
 
       item.addEventListener('mousedown', (e) => {
         e.preventDefault();
-        selectPatient(patient);
+        const label = patient.name ? `${patient.name} (@${patient.username})` : `@${patient.username}`;
+        searchInput.value = label;
+        hiddenInput.value = patient.id;
+        listContainer.hidden = true;
+        if (clearBtn) clearBtn.hidden = false;
       });
       listContainer.appendChild(item);
     });
     listContainer.hidden = false;
   }
 
-  function selectPatient(patient) {
-    const label = patient.name ? `${patient.name} (@${patient.username})` : `@${patient.username}`;
-    searchInput.value = label;
-    hiddenInput.value = patient.id;
-    listContainer.hidden = true;
-    if (clearBtn) clearBtn.hidden = false;
-  }
-
-  searchInput.addEventListener('focus', () => {
-    renderList(searchInput.value.trim());
-  });
-
-  searchInput.addEventListener('click', () => {
-    renderList(searchInput.value.trim());
-  });
-
+  searchInput.addEventListener('focus', () => renderList(searchInput.value.trim()));
+  searchInput.addEventListener('click', () => renderList(searchInput.value.trim()));
   searchInput.addEventListener('input', (e) => {
     const val = e.target.value.trim();
     if (clearBtn) clearBtn.hidden = !val;
-
-    // Check for exact match
-    const active = PatientStore.getActive();
+    const active = PatientService.getActive();
     const exactMatch = active.find((p) => {
       const fullLabel = p.name ? `${p.name} (@${p.username})` : `@${p.username}`;
       return fullLabel.toLowerCase() === val.toLowerCase() ||
-             (p.username && `@${p.username}`.toLowerCase() === val.toLowerCase()) ||
-             (p.name && p.name.toLowerCase() === val.toLowerCase());
+        (p.username && `@${p.username}`.toLowerCase() === val.toLowerCase()) ||
+        (p.name && p.name.toLowerCase() === val.toLowerCase());
     });
-    if (exactMatch) {
-      hiddenInput.value = exactMatch.id;
-    } else {
-      hiddenInput.value = '';
-    }
-
+    hiddenInput.value = exactMatch ? exactMatch.id : '';
     renderList(val);
   });
 
   searchInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      listContainer.hidden = true;
-    } else if (e.key === 'Enter') {
+    if (e.key === 'Escape') listContainer.hidden = true;
+    else if (e.key === 'Enter') {
       const firstItem = listContainer.querySelector('.patient-autocomplete-item');
       if (firstItem && !listContainer.hidden) {
         e.preventDefault();
@@ -627,15 +603,13 @@ function setupPatientSearchAutocomplete(searchInputId, hiddenInputId, clearBtnId
     }
   });
 
-  if (clearBtn) {
-    clearBtn.addEventListener('click', () => {
-      searchInput.value = '';
-      hiddenInput.value = '';
-      clearBtn.hidden = true;
-      listContainer.hidden = true;
-      searchInput.focus();
-    });
-  }
+  clearBtn?.addEventListener('click', () => {
+    searchInput.value = '';
+    hiddenInput.value = '';
+    clearBtn.hidden = true;
+    listContainer.hidden = true;
+    searchInput.focus();
+  });
 
   document.addEventListener('click', (e) => {
     if (!searchInput.contains(e.target) && !listContainer.contains(e.target)) {
@@ -648,8 +622,8 @@ function fillEventOptions() {
   const select = document.getElementById('rx-event');
   if (!select) return;
   const previousValue = select.value;
-  select.length = 1; // keep "None (walk-in)"
-  EventStore.getAll().forEach((ev) => {
+  select.length = 1;
+  EventService.getAll().forEach((ev) => {
     const opt = document.createElement('option');
     opt.value = ev.id;
     opt.textContent = `${ev.title} (${ev.date})`;
@@ -666,20 +640,9 @@ function renderPrescriptionsTable(searchQuery = '') {
   const countBadge = document.getElementById('rx-records-count');
   if (!tbody) return;
 
-  // Adds one table cell with safe text
-  function addCell(tr, className, label, text) {
-    const td = document.createElement('td');
-    td.className = className;
-    td.dataset.label = label;
-    td.textContent = text;
-    td.title = text;
-    tr.appendChild(td);
-  }
-
-  // New-format prescriptions only (with a medicines list), newest first
-  let entries = PatientStore.getAllPrescriptions()
+  let entries = PrescriptionService.getAll()
     .filter((rx) => Array.isArray(rx.medicines))
-    .sort((a, b) => b.dateGiven.localeCompare(a.dateGiven));
+    .sort((a, b) => (b.dateGiven || '').localeCompare(a.dateGiven || ''));
   const totalCount = entries.length;
 
   if (searchQuery) {
@@ -687,7 +650,7 @@ function renderPrescriptionsTable(searchQuery = '') {
     entries = entries.filter((rx) =>
       (rx.patientName && rx.patientName.toLowerCase().includes(q)) ||
       (rx.doctorName && rx.doctorName.toLowerCase().includes(q)) ||
-      rx.dateGiven.includes(q) ||
+      (rx.dateGiven && rx.dateGiven.includes(q)) ||
       rx.medicines.some((m) => m.name.toLowerCase().includes(q))
     );
   }
@@ -704,10 +667,12 @@ function renderPrescriptionsTable(searchQuery = '') {
     if (emptyEl) {
       emptyEl.hidden = false;
       emptyEl.style.display = 'flex';
-      const msgNode = emptyEl.querySelector('.empty-state-msg') || emptyEl.lastChild;
-      msgNode.textContent = searchQuery
-        ? `No prescriptions found matching "${searchQuery}".`
-        : 'No prescriptions yet.';
+      const msgNode = emptyEl.querySelector('.empty-state-msg');
+      if (msgNode) {
+        msgNode.textContent = searchQuery
+          ? `No prescriptions found matching "${searchQuery}".`
+          : 'No prescriptions yet.';
+      }
     }
     return;
   }
@@ -720,28 +685,62 @@ function renderPrescriptionsTable(searchQuery = '') {
     const tr = document.createElement('tr');
     tr.className = 'patient-row-clickable';
     tr.tabIndex = 0;
-    tr.title = 'Click to view prescription details and print slip';
-    const openRx = () => {
-      if (typeof showPrescriptionDetailsModal === 'function') {
-        showPrescriptionDetailsModal(rx, 'staff');
-      }
-    };
-    tr.addEventListener('click', openRx);
+    const openRx = () => showPrescriptionDetailsModal(rx, 'staff', refreshAllStaffViews);
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openRx();
+    });
     tr.addEventListener('keydown', (e) => {
+      if (e.target.closest('button')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         openRx();
       }
     });
-    addCell(tr, 'col-patient', 'Patient', rx.patientName);
-    addCell(tr, 'col-date', 'Date given', rx.dateGiven);
-    addCell(tr, 'col-doctor', 'Doctor', rx.doctorName);
-    addCell(tr, 'col-medicine', 'Medicines', rx.medicines.map((m) => m.name).join(', '));
+
+    const addCell = (label, text, cls = 'col-align-left') => {
+      const td = document.createElement('td');
+      td.className = cls;
+      td.dataset.label = label;
+      td.textContent = text;
+      tr.appendChild(td);
+    };
+
+    addCell('Patient', rx.patientName, 'col-align-left table-cell-primary cell-truncate');
+    addCell('Date Given', rx.dateGiven, 'col-align-center cell-nowrap');
+    addCell('Doctor', rx.doctorName, 'col-align-left cell-truncate');
+    addCell('Medicines', rx.medicines.map((m) => m.name).join(', '), 'col-align-left cell-clamp-2');
+
+    const imgTd = document.createElement('td');
+    imgTd.className = 'col-align-center';
+    imgTd.dataset.label = 'Image';
+    imgTd.appendChild(makeStatusBadge(rx.photo ? 'Active' : 'None', rx.photo ? 'Attached' : 'No Image'));
+    tr.appendChild(imgTd);
+
+    const actTd = document.createElement('td');
+    actTd.className = 'actions-cell col-align-center';
+    actTd.dataset.label = 'Action';
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'ghost-btn kp-btn-sm';
+    viewBtn.textContent = 'View';
+    viewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openRx();
+    });
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'actions-row';
+    actionsRow.appendChild(viewBtn);
+    actTd.appendChild(actionsRow);
+    tr.appendChild(actTd);
+
     tbody.appendChild(tr);
   });
 }
 
-// "13:30" -> "1:30 PM"
+/* ==========================================================================
+   5. Events Table (With View, Request Edit & Request Delete)
+   ========================================================================== */
 function formatTime12(hhmm) {
   if (!hhmm) return '';
   const [h, m] = hhmm.split(':').map(Number);
@@ -753,10 +752,8 @@ function renderScheduleTable() {
   const tbody = document.getElementById('schedule-table-body');
   if (!tbody) return;
 
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  const all = EventStore.getAll();
-  // Upcoming first (soonest on top), then past events (most recent first)
+  const today = ValidationHelpers.getLocalTodayISO();
+  const all = EventService.getAll();
   const upcoming = all.filter((ev) => ev.date >= today);
   const past = all.filter((ev) => ev.date < today).reverse();
   const entries = upcoming.concat(past);
@@ -766,7 +763,7 @@ function renderScheduleTable() {
   if (entries.length === 0) {
     const tr = document.createElement('tr');
     const td = document.createElement('td');
-    td.colSpan = 5;
+    td.colSpan = 6;
     td.className = 'table-empty-val';
     td.textContent = 'No events yet.';
     tr.appendChild(td);
@@ -774,110 +771,430 @@ function renderScheduleTable() {
   }
 
   entries.forEach((ev) => {
+    const pendingDel = RequestService.getPendingForRecord('event_deletion', ev.id);
+    const pendingEdit = RequestService.getPendingForRecord('edit_request', ev.id);
+
     const tr = document.createElement('tr');
     tr.className = 'patient-row-clickable' + (ev.date < today ? ' event-row--past' : '');
     tr.tabIndex = 0;
-    tr.title = 'Click to view event details';
-    tr.addEventListener('click', () => {
-      if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+    const openEv = () => showEventDetailsModal(ev, { onUpdate: refreshAllStaffViews });
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openEv();
     });
     tr.addEventListener('keydown', (e) => {
+      if (e.target.closest('button')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        if (typeof showEventDetailsModal === 'function') showEventDetailsModal(ev);
+        openEv();
       }
     });
+
     const time = ev.endTime
       ? `${formatTime12(ev.startTime)} – ${formatTime12(ev.endTime)}`
       : formatTime12(ev.startTime);
-    const cells = [
-      ['col-date', 'Date', ev.date],
-      ['col-time', 'Time', time],
-      ['col-reason', 'Event', ev.title],
-      ['col-location', 'Location', ev.location],
-      ['col-audience', 'Who should attend', ev.audience || '-']
-    ];
-    cells.forEach(([className, label, text]) => {
+
+    const addTd = (label, text, cls = 'col-align-left') => {
       const td = document.createElement('td');
-      td.className = className;
+      td.className = cls;
       td.dataset.label = label;
       td.textContent = text;
-      td.title = text;
       tr.appendChild(td);
+    };
+
+    addTd('Date', ev.date, 'col-align-center cell-nowrap');
+    addTd('Time', time, 'col-align-center');
+
+    const evTd = document.createElement('td');
+    evTd.className = 'col-align-left';
+    evTd.dataset.label = 'Event';
+    const evTitle = document.createElement('div');
+    evTitle.className = 'table-cell-primary';
+    evTitle.textContent = ev.title;
+    evTd.appendChild(evTitle);
+    if (pendingDel) evTd.appendChild(makeStatusBadge('Pending', 'Deletion Pending'));
+    if (pendingEdit) evTd.appendChild(makeStatusBadge('Pending', 'Edit Pending'));
+    tr.appendChild(evTd);
+
+    addTd('Location', ev.location, 'col-align-left');
+    addTd('Audience', ev.audience || '-', 'col-align-left');
+
+    const actTd = document.createElement('td');
+    actTd.className = 'actions-cell col-align-center';
+    actTd.dataset.label = 'Actions';
+
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'ghost-btn kp-btn-sm';
+    viewBtn.textContent = 'View';
+    viewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openEv();
     });
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'ghost-btn kp-btn-sm';
+    editBtn.textContent = 'Req. Edit';
+    editBtn.title = 'Submit Edit Request';
+    editBtn.disabled = !!pendingEdit;
+    editBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openEditRequestModal('event', ev, refreshAllStaffViews);
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'danger-btn kp-btn-sm';
+    delBtn.textContent = 'Delete';
+    delBtn.title = 'Submit Deletion Request';
+    delBtn.disabled = !!pendingDel;
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openEventDeletionRequestModal(ev, refreshAllStaffViews);
+    });
+
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'actions-row';
+    actionsRow.append(viewBtn, editBtn, delBtn);
+    actTd.appendChild(actionsRow);
+    tr.appendChild(actTd);
     tbody.appendChild(tr);
   });
 
   if (typeof KalingaCalendar !== 'undefined') KalingaCalendar.render();
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  renderDashboardStats();
-  renderPatientsTable();
-  renderPrescriptionsTable();
-  renderScheduleTable();
+/* ==========================================================================
+   6. Staff Requests Tracker & Account Status Request
+   ========================================================================== */
+function renderStaffRequestsTable() {
+  const tbody = document.getElementById('staff-req-table-body');
+  const emptyEl = document.getElementById('staff-req-empty');
+  if (!tbody || !session) return;
 
-  // Patients Table Live Search
-  const patientsSearch = document.getElementById('patients-table-search');
-  const patientsSearchClear = document.getElementById('patients-table-search-clear');
-  if (patientsSearch) {
-    patientsSearch.addEventListener('input', (e) => {
-      const q = e.target.value.trim();
-      if (patientsSearchClear) patientsSearchClear.hidden = !q;
-      renderPatientsTable(q);
-    });
+  const myReqs = RequestService.getByRequester(session.username);
+  const counts = {
+    all: myReqs.length,
+    pending: myReqs.filter((r) => r.status === 'pending').length,
+    approved: myReqs.filter((r) => r.status === 'approved').length,
+    rejected: myReqs.filter((r) => r.status === 'rejected').length
+  };
+  Object.entries(counts).forEach(([k, v]) => {
+    const el = document.getElementById(`sreq-count-${k}`);
+    if (el) el.textContent = v;
+  });
+
+  const cat = document.getElementById('staff-req-category')?.value || 'all';
+  const q = (document.getElementById('staff-req-search')?.value || '').trim().toLowerCase();
+
+  let list = myReqs;
+  if (staffReqTab !== 'all') list = list.filter((r) => r.status === staffReqTab);
+  if (cat !== 'all') list = list.filter((r) => r.type === cat);
+  if (q) {
+    list = list.filter((r) =>
+      (r.requestCode && r.requestCode.toLowerCase().includes(q)) ||
+      (r.targetLabel && r.targetLabel.toLowerCase().includes(q)) ||
+      (r.reason && r.reason.toLowerCase().includes(q)) ||
+      (r.typeLabel && r.typeLabel.toLowerCase().includes(q))
+    );
   }
-  if (patientsSearchClear) {
-    patientsSearchClear.addEventListener('click', () => {
-      if (patientsSearch) {
-        patientsSearch.value = '';
-        patientsSearchClear.hidden = true;
-        renderPatientsTable('');
-        patientsSearch.focus();
+
+  tbody.innerHTML = '';
+  if (list.length === 0) {
+    if (emptyEl) {
+      emptyEl.hidden = false;
+      emptyEl.style.display = 'flex';
+    }
+    return;
+  }
+  if (emptyEl) {
+    emptyEl.hidden = true;
+    emptyEl.style.display = 'none';
+  }
+
+  list.forEach((req) => {
+    const tr = document.createElement('tr');
+    tr.className = 'patient-row-clickable';
+    tr.tabIndex = 0;
+    const openReq = () => openRequestReviewModal(req);
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openReq();
+    });
+    tr.addEventListener('keydown', (e) => {
+      if (e.target.closest('button')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openReq();
       }
     });
-  }
 
-  // Patients Active / Archived Tabs
-  const patientsTabs = document.getElementById('patients-view-tabs');
-  if (patientsTabs) {
-    patientsTabs.querySelectorAll('.view-tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        patientsActiveTab = btn.dataset.tab;
-        patientsTabs.querySelectorAll('.view-tab-btn').forEach((b) => {
-          const isActive = b === btn;
-          b.classList.toggle('active', isActive);
-          b.setAttribute('aria-selected', isActive ? 'true' : 'false');
-        });
-        renderPatientsTable(patientsSearch?.value.trim() || '');
-      });
+    const addTd = (label, text, cls = 'col-align-left') => {
+      const td = document.createElement('td');
+      td.className = cls;
+      td.dataset.label = label;
+      td.textContent = text;
+      tr.appendChild(td);
+    };
+
+    addTd('Request ID', req.requestCode || req.id, 'col-align-left cell-nowrap');
+    addTd('Type', req.typeLabel, 'col-align-left');
+    addTd('Related Record', req.targetLabel, 'col-align-left');
+    addTd('Reason', req.reason, 'col-align-left');
+
+    const subTd = document.createElement('td');
+    subTd.className = 'col-align-center';
+    subTd.dataset.label = 'Date Submitted';
+    const subDate = document.createElement('div');
+    subDate.className = 'table-cell-primary cell-nowrap';
+    subDate.textContent = req.createdAt ? new Date(req.createdAt).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+    const subTime = document.createElement('div');
+    subTime.className = 'table-cell-sub cell-nowrap';
+    subTime.textContent = req.createdAt ? new Date(req.createdAt).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' }) : '';
+    subTd.append(subDate, subTime);
+    tr.appendChild(subTd);
+
+    const stTd = document.createElement('td');
+    stTd.className = 'col-align-center';
+    stTd.dataset.label = 'Status';
+    stTd.appendChild(makeStatusBadge(req.status));
+    tr.appendChild(stTd);
+
+    addTd('Admin Remarks', req.adminRemarks || '—', 'col-align-left cell-clamp-2');
+
+    const actTd = document.createElement('td');
+    actTd.className = 'actions-cell col-align-center';
+    actTd.dataset.label = 'Action';
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'ghost-btn kp-btn-sm';
+    viewBtn.textContent = 'View';
+    viewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openReq();
     });
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'actions-row';
+    actionsRow.appendChild(viewBtn);
+    actTd.appendChild(actionsRow);
+    tr.appendChild(actTd);
+
+    tbody.appendChild(tr);
+  });
+}
+
+/* ==========================================================================
+   7. Staff Activity Logs (Own Activities Only)
+   ========================================================================== */
+function renderStaffActivityLogs() {
+  const tbody = document.getElementById('staff-logs-table-body');
+  const emptyEl = document.getElementById('staff-logs-empty');
+  if (!tbody || !session) return;
+
+  const ownLogs = ActivityLogService.getByUser(session.username);
+  const q = (document.getElementById('staff-logs-search')?.value || '').trim().toLowerCase();
+  const typeFilter = document.getElementById('staff-logs-type')?.value || 'all';
+  const dateFilter = document.getElementById('staff-logs-date')?.value || '';
+  const statusFilter = document.getElementById('staff-logs-status')?.value || 'all';
+
+  const filtered = ownLogs.filter((l) => {
+    if (typeFilter !== 'all' && l.activityType !== typeFilter) return false;
+    if (dateFilter && l.date !== dateFilter) return false;
+    if (statusFilter !== 'all' && l.status !== statusFilter) return false;
+    if (q) {
+      const hay = [l.activity, l.description, l.module, l.relatedRecordLabel].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  tbody.innerHTML = '';
+  if (filtered.length === 0) {
+    if (emptyEl) {
+      emptyEl.hidden = false;
+      emptyEl.style.display = 'flex';
+    }
+    return;
+  }
+  if (emptyEl) {
+    emptyEl.hidden = true;
+    emptyEl.style.display = 'none';
   }
 
-    // Accounts tab: show the resident form, ready to fill in
-  document.addEventListener('kalinga:viewchange', (e) => {
-    if (e.detail.view === 'accounts') openAddPatientForm();
-  });
-  const cancelPatientBtn = document.getElementById('patient-form-cancel');
-  if (cancelPatientBtn) cancelPatientBtn.addEventListener('click', closeAddPatientForm);
+  filtered.forEach((act) => {
+    const tr = document.createElement('tr');
+    tr.className = 'patient-row-clickable';
+    tr.tabIndex = 0;
+    const openDetail = () => showActivityDetailModal(act);
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      openDetail();
+    });
+    tr.addEventListener('keydown', (e) => {
+      if (e.target.closest('button')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openDetail();
+      }
+    });
 
+    const addTd = (label, text) => {
+      const td = document.createElement('td');
+      td.dataset.label = label;
+      td.textContent = text;
+      tr.appendChild(td);
+    };
+
+    const actTd = document.createElement('td');
+    actTd.dataset.label = 'Activity';
+    actTd.className = 'col-align-left kp-activity-name';
+    actTd.textContent = act.activity;
+    actTd.title = act.activity;
+    tr.appendChild(actTd);
+
+    const descTd = document.createElement('td');
+    descTd.className = 'col-align-left';
+    descTd.dataset.label = 'Description';
+    const descDiv = document.createElement('div');
+    descDiv.className = 'cell-clamp-2';
+    descDiv.textContent = act.description || '—';
+    descDiv.title = act.description || '';
+    descTd.appendChild(descDiv);
+    tr.appendChild(descTd);
+
+    const modTd = document.createElement('td');
+    modTd.dataset.label = 'Module';
+    modTd.className = 'col-align-left cell-truncate';
+    modTd.textContent = act.module;
+    tr.appendChild(modTd);
+
+    const dtTd = document.createElement('td');
+    dtTd.className = 'col-align-center';
+    dtTd.dataset.label = 'Date & Time';
+    const dLine = document.createElement('div');
+    dLine.className = 'table-cell-primary cell-nowrap';
+    dLine.textContent = act.date;
+    const tLine = document.createElement('div');
+    tLine.className = 'table-cell-sub cell-nowrap';
+    tLine.textContent = act.time;
+    dtTd.append(dLine, tLine);
+    tr.appendChild(dtTd);
+
+    const stTd = document.createElement('td');
+    stTd.className = 'col-align-center';
+    stTd.dataset.label = 'Status';
+    const actStatus = act.status || 'Completed';
+    if (actStatus === 'Pending' || actStatus === 'Approved' || actStatus === 'Rejected') {
+      stTd.appendChild(makeStatusBadge(actStatus));
+    } else {
+      const plainSt = document.createElement('span');
+      plainSt.className = 'table-empty-val';
+      plainSt.textContent = '—';
+      stTd.appendChild(plainSt);
+    }
+    tr.appendChild(stTd);
+
+    const btnTd = document.createElement('td');
+    btnTd.className = 'actions-cell col-align-center';
+    btnTd.dataset.label = 'Details';
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'ghost-btn kp-btn-sm';
+    viewBtn.textContent = 'View';
+    viewBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openDetail();
+    });
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'actions-row';
+    actionsRow.appendChild(viewBtn);
+    btnTd.appendChild(actionsRow);
+    tr.appendChild(btnTd);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function refreshAllStaffViews() {
+  applyStaffAccountAccessGuard();
+  renderDashboardStats();
+  renderPatientsTable(document.getElementById('patients-table-search')?.value.trim() || '');
+  fillEventOptions();
+  renderPrescriptionsTable(document.getElementById('rx-table-search')?.value.trim() || '');
+  renderScheduleTable();
+  renderStaffRequestsTable();
+  renderStaffActivityLogs();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  refreshAllStaffViews();
+  openAddPatientForm();
+
+  // Dashboard Quick Nav
+  document.getElementById('staff-dash-open-logs')?.addEventListener('click', () => switchView('activity-logs'));
+  document.getElementById('staff-dash-open-requests')?.addEventListener('click', () => switchView('requests'));
+
+  // Account Status Request Buttons
+  const triggerStaffStatusModal = () => {
+    const staffRec = typeof getCurrentStaffRecord === 'function' ? getCurrentStaffRecord() : null;
+    if (!staffRec) {
+      showToast('Staff account record not found.');
+      return;
+    }
+    openStaffStatusRequestModal(staffRec, refreshAllStaffViews);
+  };
+  document.getElementById('staff-open-account-status-req')?.addEventListener('click', triggerStaffStatusModal);
+  document.getElementById('staff-banner-request-activate')?.addEventListener('click', triggerStaffStatusModal);
+  document.getElementById('profile-account-status-btn')?.addEventListener('click', triggerStaffStatusModal);
+
+  // Patients Search & Tabs
+  const patientsSearch = document.getElementById('patients-table-search');
+  const patientsSearchClear = document.getElementById('patients-table-search-clear');
+  patientsSearch?.addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    if (patientsSearchClear) patientsSearchClear.hidden = !q;
+    renderPatientsTable(q);
+  });
+  patientsSearchClear?.addEventListener('click', () => {
+    patientsSearch.value = '';
+    patientsSearchClear.hidden = true;
+    renderPatientsTable('');
+    patientsSearch.focus();
+  });
+
+  const patientsTabs = document.getElementById('patients-view-tabs');
+  patientsTabs?.querySelectorAll('.view-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      patientsActiveTab = btn.dataset.tab;
+      patientsTabs.querySelectorAll('.view-tab-btn').forEach((b) => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      renderPatientsTable(patientsSearch?.value.trim() || '');
+    });
+  });
+
+  // Accounts Form (Add Patient)
+  document.getElementById('patient-form-cancel')?.addEventListener('click', openAddPatientForm);
   const addPatientForm = document.getElementById('patient-form');
   if (addPatientForm) {
     let isSavingPatient = false;
     addPatientForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!isCurrentStaffActive()) {
+        showToast('Inactive accounts cannot add patient records.');
+        return;
+      }
       if (isSavingPatient) return;
 
       const errorEl = document.getElementById('patient-form-error');
       const showFormError = (msg, focusId) => {
         errorEl.textContent = msg;
         errorEl.hidden = false;
-        if (focusId) {
-          const el = document.getElementById(focusId);
-          if (el) el.focus();
-        }
+        if (focusId) document.getElementById(focusId)?.focus();
       };
-
       errorEl.hidden = true;
       errorEl.textContent = '';
 
@@ -896,14 +1213,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!name) return showFormError('Full name is required.', 'patient-name');
       if (!username) return showFormError('Username is required.', 'patient-username');
       if (!ValidationHelpers.isValidUsername(username)) {
-        return showFormError('Username must be 3–32 characters using only letters, numbers, dots, underscores, or hyphens (no spaces).', 'patient-username');
+        return showFormError('Username must be 3–32 characters using only letters, numbers, dots, underscores, or hyphens.', 'patient-username');
       }
-      // When editing, the password is optional (blank = keep the current one)
-      const editingId = val('patient-form-id');
-      if (!editingId && !password) return showFormError('Password is required for a new account.', 'patient-password');
-      if (password && password.length < 6) {
-        return showFormError('Password must be at least 6 characters long.', 'patient-password');
-      }
+      if (!password) return showFormError('Password is required for a new account.', 'patient-password');
+      if (password.length < 6) return showFormError('Password must be at least 6 characters long.', 'patient-password');
       if (!birthdate || !ValidationHelpers.isValidBirthdate(birthdate)) {
         return showFormError('Please enter a valid birthdate (not in the future).', 'patient-birthdate');
       }
@@ -917,31 +1230,23 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       if (heightRaw) {
         const h = Number(heightRaw);
-        if (Number.isNaN(h) || h < 30 || h > 250) {
-          return showFormError('Height must be between 30 and 250 cm.', 'patient-height');
-        }
+        if (Number.isNaN(h) || h < 30 || h > 250) return showFormError('Height must be between 30 and 250 cm.', 'patient-height');
       }
       if (weightRaw) {
         const w = Number(weightRaw);
-        if (Number.isNaN(w) || w < 1 || w > 300) {
-          return showFormError('Weight must be between 1 and 300 kg.', 'patient-weight');
-        }
+        if (Number.isNaN(w) || w < 1 || w > 300) return showFormError('Weight must be between 1 and 300 kg.', 'patient-weight');
       }
 
       isSavingPatient = true;
       try {
         const computedAge = calcAge(birthdate);
-                const result = editingId
-          ? PatientStore.updateProfile(editingId, { username, name, address, password })
-          : PatientStore.create({ username, password, name, age: computedAge ?? '', address });
+        const result = PatientService.create({ username, password, name, age: computedAge ?? '', address });
         if (!result.ok) {
           showFormError(result.error || 'Something went wrong.', 'patient-username');
           return;
         }
-
-        // Save the rest of the My Details info on the new account
         const ecSame = document.getElementById('patient-ec-same').checked;
-        PatientStore.updateDetails(editingId || result.patient.id, {
+        PatientService.updateDetails(result.patient.id, {
           birthdate,
           sex,
           civilStatus: val('patient-civil-status'),
@@ -959,73 +1264,50 @@ document.addEventListener('DOMContentLoaded', () => {
             sameAsResident: ecSame,
             address: ecSame ? '' : val('patient-ec-address')
           }
-        });
-        closeAddPatientForm();
-        const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
-        renderPatientsTable(curSearch);
-        renderDashboardStats();
-                if (editingId) {
-          // Edited: go back to the Patients list where staff started
-          document.querySelector('.nav-item[data-view="patients"]')?.click();
-          showToast('Patient updated.');
-        } else {
-          showToast('Patient account created (listed under Inactive until first login).');
-        }
+        }, null, { silentLog: true });
+
+        openAddPatientForm();
+        refreshAllStaffViews();
+        showToast('Patient account created (listed under Inactive until first login).');
       } finally {
         isSavingPatient = false;
       }
     });
   }
 
-  // Prescriptions Table Live Search
+  // Prescriptions Search + Autocomplete + Photo Upload
   const rxSearch = document.getElementById('rx-table-search');
   const rxSearchClear = document.getElementById('rx-table-search-clear');
-  if (rxSearch) {
-    rxSearch.addEventListener('input', (e) => {
-      const q = e.target.value.trim();
-      if (rxSearchClear) rxSearchClear.hidden = !q;
-      renderPrescriptionsTable(q);
-    });
-  }
-  if (rxSearchClear) {
-    rxSearchClear.addEventListener('click', () => {
-      if (rxSearch) {
-        rxSearch.value = '';
-        rxSearchClear.hidden = true;
-        renderPrescriptionsTable('');
-        rxSearch.focus();
-      }
-    });
-  }
+  rxSearch?.addEventListener('input', (e) => {
+    const q = e.target.value.trim();
+    if (rxSearchClear) rxSearchClear.hidden = !q;
+    renderPrescriptionsTable(q);
+  });
+  rxSearchClear?.addEventListener('click', () => {
+    rxSearch.value = '';
+    rxSearchClear.hidden = true;
+    renderPrescriptionsTable('');
+    rxSearch.focus();
+  });
 
-  // Searchable Patient Autocomplete for Prescription Form
   setupPatientSearchAutocomplete('rx-patient-search', 'rx-patient', 'rx-patient-search-clear', 'rx-patient-autocomplete');
+  const photoUploader = setupPrescriptionPhotoUpload();
 
   if (typeof KalingaCalendar !== 'undefined') {
     KalingaCalendar.init({
       container: 'calendar-widget-container',
       role: 'staff',
-      onUpdate: () => {
-        renderScheduleTable();
-        renderDashboardStats();
-      }
+      onUpdate: refreshAllStaffViews
     });
   }
 
   const rxForm = document.getElementById('prescription-form');
   if (rxForm) {
-        const MAX_MEDICINES = 5;
+    const MAX_MEDICINES = 5;
     const medRows = document.getElementById('rx-med-rows');
     const addMedBtn = document.getElementById('rx-add-med');
     let medRowCount = 0;
 
-    // Today's date as YYYY-MM-DD (local time)
-    function rxToday() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    }
-
-    // Adds one empty medicine row (max 5)
     function addMedRow() {
       if (medRows.children.length >= MAX_MEDICINES) return;
       medRowCount += 1;
@@ -1048,14 +1330,12 @@ document.addEventListener('DOMContentLoaded', () => {
       updateMedButtons();
     }
 
-    // Hide "Remove" when only 1 row is left, and hide "Add" at 5 rows
     function updateMedButtons() {
       const rows = medRows.querySelectorAll('.rx-med-row');
       rows.forEach((r) => { r.querySelector('.rx-remove-med-btn').hidden = rows.length === 1; });
       addMedBtn.hidden = rows.length >= MAX_MEDICINES;
     }
 
-    // Back to one empty row (after saving)
     function resetMedRows() {
       medRows.innerHTML = '';
       addMedRow();
@@ -1063,12 +1343,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     addMedBtn.addEventListener('click', addMedRow);
     const rxDateInput = document.getElementById('rx-date');
-    rxDateInput.value = rxToday();
-    rxDateInput.max = rxToday(); // a prescription can't be given in the future
+    rxDateInput.value = ValidationHelpers.getLocalTodayISO();
+    rxDateInput.max = ValidationHelpers.getLocalTodayISO();
     fillEventOptions();
     resetMedRows();
+
     rxForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!isCurrentStaffActive()) {
+        showToast('Inactive accounts cannot create prescriptions.');
+        return;
+      }
+
       const rxErrorEl = document.getElementById('rx-form-error');
       const showRxError = (msg, focusEl) => {
         if (rxErrorEl) {
@@ -1087,15 +1373,14 @@ document.addEventListener('DOMContentLoaded', () => {
       let patientId = document.getElementById('rx-patient').value;
       const rxSearchInput = document.getElementById('rx-patient-search');
 
-      // Only auto-match on an exact name, username, or "Name (@username)" match
       if (!patientId && rxSearchInput && rxSearchInput.value.trim()) {
         const val = rxSearchInput.value.trim().toLowerCase();
-        const active = PatientStore.getActive();
+        const active = PatientService.getActive();
         const exactMatch = active.find((p) => {
           const fullLabel = p.name ? `${p.name} (@${p.username})` : `@${p.username}`;
           return fullLabel.toLowerCase() === val ||
-                 (p.name && p.name.toLowerCase() === val) ||
-                 (p.username && (p.username.toLowerCase() === val || `@${p.username}`.toLowerCase() === val));
+            (p.name && p.name.toLowerCase() === val) ||
+            (p.username && (p.username.toLowerCase() === val || `@${p.username}`.toLowerCase() === val));
         });
         if (exactMatch) {
           patientId = exactMatch.id;
@@ -1103,22 +1388,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      if (!patientId) {
-        return showRxError('Please select a valid active patient from the search list.', rxSearchInput);
-      }
+      if (!patientId) return showRxError('Please select a valid active patient from the search list.', rxSearchInput);
 
       const dateGiven = rxDateInput.value;
-      if (!dateGiven || dateGiven > rxToday()) {
+      if (!dateGiven || dateGiven > ValidationHelpers.getLocalTodayISO()) {
         return showRxError('Please enter a valid date given (today or earlier).', rxDateInput);
       }
 
       const doctorInput = document.getElementById('rx-doctor');
       const doctorName = doctorInput.value.trim();
-      if (!doctorName) {
-        return showRxError('Doctor name is required.', doctorInput);
-      }
+      if (!doctorName) return showRxError('Doctor name is required.', doctorInput);
 
-      // Collect and validate every medicine row
       const rowEls = [...medRows.querySelectorAll('.rx-med-row')];
       const medicines = [];
       for (let i = 0; i < rowEls.length; i++) {
@@ -1134,12 +1414,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (!medName) return showRxError(`Please enter a medicine name for item #${i + 1}.`, nameEl);
         if (Number.isNaN(dose) || dose <= 0) return showRxError(`Dose for "${medName}" must be greater than 0.`, doseEl);
-        if (Number.isNaN(timesPerDay) || timesPerDay < 1 || timesPerDay > 24) {
-          return showRxError(`Times a day for "${medName}" must be between 1 and 24.`, timesEl);
-        }
-        if (Number.isNaN(days) || days < 1 || days > 365) {
-          return showRxError(`Days for "${medName}" must be between 1 and 365.`, daysEl);
-        }
+        if (Number.isNaN(timesPerDay) || timesPerDay < 1 || timesPerDay > 24) return showRxError(`Times a day for "${medName}" must be 1–24.`, timesEl);
+        if (Number.isNaN(days) || days < 1 || days > 365) return showRxError(`Days for "${medName}" must be 1–365.`, daysEl);
 
         medicines.push({
           name: medName,
@@ -1151,57 +1427,48 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
-      const result = PatientStore.createPrescription(patientId, {
+      const result = PrescriptionService.create(patientId, {
         dateGiven,
         doctorName,
         eventId: document.getElementById('rx-event').value || null,
+        photo: pendingRxPhoto ? pendingRxPhoto.dataUrl : null,
+        photoMeta: pendingRxPhoto ? { name: pendingRxPhoto.name, size: pendingRxPhoto.size, type: pendingRxPhoto.type } : null,
         medicines
       });
-      if (!result.ok) {
-        return showRxError(result.error);
-      }
+      if (!result.ok) return showRxError(result.error);
 
       rxForm.reset();
       resetMedRows();
-      rxDateInput.value = rxToday();
+      if (photoUploader) photoUploader.clearSelectedPhoto();
+      rxDateInput.value = ValidationHelpers.getLocalTodayISO();
       if (rxSearchInput) rxSearchInput.value = '';
       document.getElementById('rx-patient').value = '';
       const clearBtn = document.getElementById('rx-patient-search-clear');
       if (clearBtn) clearBtn.hidden = true;
 
-      const curRxSearch = document.getElementById('rx-table-search')?.value.trim() || '';
-      renderPrescriptionsTable(curRxSearch);
-      renderDashboardStats();
+      refreshAllStaffViews();
       showToast('Prescription added.');
     });
   }
 
+  // Events Creation Form
   const schForm = document.getElementById('schedule-form');
   if (schForm) {
-    // Returns today's date as YYYY-MM-DD (local time, not UTC)
-    function getToday() {
-      const now = new Date();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      return `${now.getFullYear()}-${month}-${day}`;
-    }
-
-    // Grey out past dates in the date picker
-    document.getElementById('sch-date').min = getToday();
+    document.getElementById('sch-date').min = ValidationHelpers.getLocalTodayISO();
     schForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!isCurrentStaffActive()) {
+        showToast('Inactive accounts cannot post new events.');
+        return;
+      }
+
       const schErrorEl = document.getElementById('sch-form-error');
       const showSchError = (msg, focusId) => {
         if (schErrorEl) {
           schErrorEl.textContent = msg;
           schErrorEl.hidden = false;
-        } else {
-          showToast(msg);
         }
-        if (focusId) {
-          const el = document.getElementById(focusId);
-          if (el) el.focus();
-        }
+        if (focusId) document.getElementById(focusId)?.focus();
       };
       if (schErrorEl) {
         schErrorEl.hidden = true;
@@ -1216,16 +1483,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!title) return showSchError('Event title is required.', 'ev-title');
       if (!date) return showSchError('Event date is required.', 'sch-date');
-      if (date < getToday()) {
-        return showSchError('Events cannot be set in the past. Please choose today or a future date.', 'sch-date');
-      }
+      if (date < ValidationHelpers.getLocalTodayISO()) return showSchError('Events cannot be set in the past.', 'sch-date');
       if (!startTime) return showSchError('Start time is required.', 'ev-start');
-      if (endTime && endTime <= startTime) {
-        return showSchError('End time must be after the start time.', 'ev-end');
-      }
+      if (endTime && endTime <= startTime) return showSchError('End time must be after the start time.', 'ev-end');
       if (!location) return showSchError('Event location is required.', 'ev-location');
 
-      const result = EventStore.create({
+      const result = EventService.create({
         title,
         date,
         startTime,
@@ -1234,32 +1497,86 @@ document.addEventListener('DOMContentLoaded', () => {
         audience: document.getElementById('ev-audience').value.trim(),
         notes: document.getElementById('ev-notes').value.trim()
       });
-      if (!result.ok) {
-        return showSchError(result.error);
-      }
+      if (!result.ok) return showSchError(result.error);
 
-      schForm.reset(); // Location goes back to its pre-filled value
-      fillEventOptions();
-      renderScheduleTable();
-      renderDashboardStats();
+      schForm.reset();
+      refreshAllStaffViews();
       showToast('Event posted.');
     });
   }
 
-  document.addEventListener('kalinga:viewchange', (e) => {
-    if (e.detail.view === 'dashboard') renderDashboardStats();
-    if (e.detail.view === 'patients') {
-      const curPatientsSearch = document.getElementById('patients-table-search')?.value.trim() || '';
-      renderPatientsTable(curPatientsSearch);
+  // Staff Requests Tracker Filters
+  const sReqTabs = document.getElementById('staff-req-tabs');
+  sReqTabs?.querySelectorAll('.view-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      staffReqTab = btn.dataset.sreqTab;
+      sReqTabs.querySelectorAll('.view-tab-btn').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      renderStaffRequestsTable();
+    });
+  });
+  const sReqSearch = document.getElementById('staff-req-search');
+  const sReqClear = document.getElementById('staff-req-search-clear');
+  sReqSearch?.addEventListener('input', () => {
+    if (sReqClear) sReqClear.hidden = !sReqSearch.value;
+    renderStaffRequestsTable();
+  });
+  sReqClear?.addEventListener('click', () => {
+    if (sReqSearch) {
+      sReqSearch.value = '';
+      sReqSearch.focus();
     }
+    sReqClear.hidden = true;
+    renderStaffRequestsTable();
+  });
+  document.getElementById('staff-req-category')?.addEventListener('change', renderStaffRequestsTable);
+
+  // Staff Activity Logs Filters
+  const sLogsSearch = document.getElementById('staff-logs-search');
+  const sLogsClear = document.getElementById('staff-logs-search-clear');
+  sLogsSearch?.addEventListener('input', () => {
+    if (sLogsClear) sLogsClear.hidden = !sLogsSearch.value;
+    renderStaffActivityLogs();
+  });
+  sLogsClear?.addEventListener('click', () => {
+    if (sLogsSearch) {
+      sLogsSearch.value = '';
+      sLogsSearch.focus();
+    }
+    sLogsClear.hidden = true;
+    renderStaffActivityLogs();
+  });
+  ['staff-logs-type', 'staff-logs-date', 'staff-logs-status'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', renderStaffActivityLogs);
+  });
+  document.getElementById('staff-logs-clear')?.addEventListener('click', () => {
+    const t = document.getElementById('staff-logs-type');
+    const d = document.getElementById('staff-logs-date');
+    const st = document.getElementById('staff-logs-status');
+    if (sLogsSearch) sLogsSearch.value = '';
+    if (sLogsClear) sLogsClear.hidden = true;
+    if (t) t.value = 'all';
+    if (d) d.value = '';
+    if (st) st.value = 'all';
+    renderStaffActivityLogs();
+  });
+
+  document.addEventListener('kalinga:viewchange', (e) => {
+    applyStaffAccountAccessGuard();
+    if (e.detail.view === 'dashboard') renderDashboardStats();
+    if (e.detail.view === 'patients') renderPatientsTable(patientsSearch?.value.trim() || '');
+    if (e.detail.view === 'accounts') openAddPatientForm();
     if (e.detail.view === 'prescriptions') {
       fillEventOptions();
-      const curRxSearch = document.getElementById('rx-table-search')?.value.trim() || '';
-      renderPrescriptionsTable(curRxSearch);
+      renderPrescriptionsTable(rxSearch?.value.trim() || '');
     }
-    if (e.detail.view === 'schedule') {
-      renderScheduleTable();
-      if (typeof KalingaCalendar !== 'undefined') KalingaCalendar.render();
-    }
+    if (e.detail.view === 'schedule') renderScheduleTable();
+    if (e.detail.view === 'requests') renderStaffRequestsTable();
+    if (e.detail.view === 'activity-logs') renderStaffActivityLogs();
   });
+
+  document.addEventListener('kalinga:data-changed', refreshAllStaffViews);
 });

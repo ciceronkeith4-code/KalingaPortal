@@ -14,6 +14,7 @@
 </head>
 <body>
 <div class="app">
+  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
 
   <header class="topbar">
     <div class="topbar-left">
@@ -126,7 +127,18 @@
           <span class="nav-label">Patients</span>
         </button>
       </li>
-        <li>
+      <li>
+        <button type="button" class="nav-item" data-view="staff" data-tooltip="Staff" title="Staff">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 12c2.7 0 4.5-2 4.5-4.5S14.7 3 12 3 7.5 5 7.5 7.5 9.3 12 12 12z"></path>
+            <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path>
+            <path d="M12 15v4"></path>
+            <path d="M10 17h4"></path>
+          </svg>
+          <span class="nav-label">Staff</span>
+        </button>
+      </li>
+      <li>
         <button type="button" class="nav-item" data-view="accounts" data-tooltip="Accounts" title="Accounts">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
@@ -135,6 +147,16 @@
             <line x1="22" y1="11" x2="16" y2="11"></line>
           </svg>
           <span class="nav-label">Accounts</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="nav-item" data-view="requests" data-tooltip="Requests" title="Request Management">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span class="nav-label">Requests</span>
+          <span class="nav-badge" id="admin-nav-req-badge" hidden>0</span>
         </button>
       </li>
       <li>
@@ -147,6 +169,15 @@
             <circle cx="12" cy="15" r="1.5" fill="currentColor"></circle>
           </svg>
           <span class="nav-label">Events</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" class="nav-item" data-view="activity-logs" data-tooltip="Activity Logs" title="Activity Logs">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 8v4l3 3"></path>
+            <circle cx="12" cy="12" r="9"></circle>
+          </svg>
+          <span class="nav-label">Activity Logs</span>
         </button>
       </li>
       <li>
@@ -173,7 +204,6 @@
 
     <div class="sidebar-spacer"></div>
 
-    <!-- Collapse button positioned directly above user card -->
     <button type="button" class="sidebar-collapse-btn" id="sidebar-toggle-btn" aria-label="Toggle Sidebar" title="Collapse Sidebar">
       <svg class="collapse-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="15 18 9 12 15 6"></polyline>
@@ -195,12 +225,13 @@
     </div>
   </aside>
 
-  <main class="main">
+  <main class="main" id="main-content" tabindex="-1">
 
+    <!-- DASHBOARD OVERVIEW -->
     <section class="view" id="view-dashboard">
       <div class="view-header">
         <h1>Admin Dashboard</h1>
-        <p>System wide overview of all patients</p>
+        <p>System-wide overview of patients, health staff, pending approvals, and activity</p>
       </div>
       <div class="stat-grid">
         <div class="stat-card stat-card--navy">
@@ -222,7 +253,7 @@
 
         <div class="stat-card stat-card--amber">
           <div class="stat-card-top">
-            <span class="stat-label">Archived Patients</span>
+            <span class="stat-label">Deactivated Patients</span>
             <div class="stat-card-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <polyline points="21 8 21 21 3 21 3 8"></polyline>
@@ -233,6 +264,36 @@
           </div>
           <div class="stat-card-body">
             <span class="stat-value" id="stat-archived-patients">0</span>
+          </div>
+        </div>
+
+        <div class="stat-card stat-card--navy">
+          <div class="stat-card-top">
+            <span class="stat-label">Active Staff</span>
+            <div class="stat-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M12 12c2.7 0 4.5-2 4.5-4.5S14.7 3 12 3 7.5 5 7.5 7.5 9.3 12 12 12z"></path>
+                <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="stat-card-body">
+            <span class="stat-value" id="stat-active-staff">0</span>
+          </div>
+        </div>
+
+        <div class="stat-card stat-card--red">
+          <div class="stat-card-top">
+            <span class="stat-label">Pending Requests</span>
+            <div class="stat-card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="stat-card-body">
+            <span class="stat-value" id="stat-pending-requests">0</span>
           </div>
         </div>
 
@@ -255,38 +316,48 @@
         </div>
       </div>
 
-      <div class="dashboard-activity-section">
+      <div class="dashboard-split-grid">
+        <div class="activity-card">
+          <div class="activity-card-header">
+            <h2>Pending Approval Requests</h2>
+            <button type="button" class="ghost-btn kp-btn-sm" id="dash-open-requests">Open Request Center</button>
+          </div>
+          <div id="admin-dash-pending-list"></div>
+        </div>
+
         <div class="activity-card">
           <div class="activity-card-header">
             <h2>Recent Activity</h2>
+            <button type="button" class="ghost-btn kp-btn-sm" id="dash-open-logs">View All Logs</button>
           </div>
-          <div class="empty-state">
-            <div class="empty-state-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
-            </div>
-            No recent activity yet.
-          </div>
+          <div id="admin-dash-activity-list"></div>
         </div>
       </div>
     </section>
 
+    <!-- PATIENTS TAB VIEW -->
     <section class="view" id="view-patients" hidden>
       <div class="section-card">
+        <div class="directory-top-tabs" role="navigation" aria-label="Directory sections">
+          <button type="button" class="dir-tab-btn active" data-dir-target="patients">Patients <span class="view-tab-count" id="dir-count-patients">0</span></button>
+          <button type="button" class="dir-tab-btn" data-dir-target="staff">Staff <span class="view-tab-count" id="dir-count-staff">0</span></button>
+        </div>
+
         <div class="section-head">
           <div class="section-head-text">
             <h2>Patients</h2>
-              <p class="section-sub">View residents and their details. Create or edit accounts in the Accounts tab.</p>
+            <p class="section-sub">View resident profiles, inspect account &amp; approval status, and manage status requests.</p>
           </div>
-          
-        </div> 
+          <div class="section-toolbar">
+            <button type="button" class="primary-btn" id="add-patient-btn">+ Add Patient</button>
+          </div>
+        </div>
 
         <div class="view-tabs" id="patients-view-tabs" role="tablist">
-          <button type="button" class="view-tab-btn active" data-tab="active" role="tab" aria-selected="true">Active <span class="view-tab-count" id="patients-tab-count-active">0</span></button>
-          <button type="button" class="view-tab-btn" data-tab="archived" role="tab" aria-selected="false">Archived <span class="view-tab-count" id="patients-tab-count-archived">0</span></button>
+          <button type="button" class="view-tab-btn active" data-tab="all" role="tab" aria-selected="true">All <span class="view-tab-count" id="patients-tab-count-all">0</span></button>
+          <button type="button" class="view-tab-btn" data-tab="active" role="tab" aria-selected="false">Active <span class="view-tab-count" id="patients-tab-count-active">0</span></button>
+          <button type="button" class="view-tab-btn" data-tab="archived" role="tab" aria-selected="false">Deactivated <span class="view-tab-count" id="patients-tab-count-archived">0</span></button>
+          <button type="button" class="view-tab-btn" data-tab="pending" role="tab" aria-selected="false">Pending Requests <span class="view-tab-count" id="patients-tab-count-pending">0</span></button>
         </div>
 
         <div class="table-toolbar">
@@ -295,24 +366,28 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="patients-table-search" class="table-search-input" placeholder="Search patients..." aria-label="Search patients">
+            <input type="text" id="patients-table-search" class="table-search-input" placeholder="Search by name, ID, @username, contact, or address..." aria-label="Search patients">
             <button type="button" class="table-search-clear-btn" id="patients-table-search-clear" hidden title="Clear search">✕</button>
           </div>
           <span class="table-records-badge" id="patients-records-count"></span>
         </div>
 
-        <div class="table-container">
-          <table class="data-table data-table--patients">
+        <div class="table-container" tabindex="0" role="region" aria-label="Patients directory">
+          <table class="data-table kp-table data-table--admin-patients">
             <colgroup>
-              <col class="col-name" style="width: 54%;">
-              <col class="col-status" style="width: 22%;">
-              <col class="col-actions" style="width: 24%;">
+              <col style="width: 25%;">
+              <col style="width: 21%;">
+              <col style="width: 14%;">
+              <col style="width: 16%;">
+              <col style="width: 24%;">
             </colgroup>
             <thead>
               <tr>
-                <th class="col-name">Name</th>
-                <th class="col-status">Status</th>
-                <th class="col-actions">Actions</th>
+                <th scope="col" class="col-identity-head col-align-left">Patient Info</th>
+                <th scope="col" class="col-align-left">Contact Info</th>
+                <th scope="col" class="col-align-center">Account Status</th>
+                <th scope="col" class="col-align-center">Request Status</th>
+                <th scope="col" class="col-align-center">Actions</th>
               </tr>
             </thead>
             <tbody id="patients-table-body"></tbody>
@@ -325,16 +400,80 @@
               <circle cx="9" cy="7" r="4"></circle>
             </svg>
           </div>
-          No patients yet.
+          <span class="empty-state-msg">No patients yet.</span>
         </div>
       </div>
     </section>
 
+    <!-- STAFF TAB VIEW -->
+    <section class="view" id="view-staff" hidden>
+      <div class="section-card">
+        <div class="directory-top-tabs" role="navigation" aria-label="Directory sections">
+          <button type="button" class="dir-tab-btn" data-dir-target="patients">Patients <span class="view-tab-count" id="dir-count-patients-2">0</span></button>
+          <button type="button" class="dir-tab-btn active" data-dir-target="staff">Staff <span class="view-tab-count" id="dir-count-staff-2">0</span></button>
+        </div>
+
+        <div class="section-head">
+          <div class="section-head-text">
+            <h2>Staff</h2>
+            <p class="section-sub">Manage Barangay 386 health staff accounts, review recent activity, and control dashboard access.</p>
+          </div>
+          <div class="section-toolbar">
+            <button type="button" class="primary-btn" id="add-staff-btn">+ Add Staff</button>
+          </div>
+        </div>
+
+        <div class="view-tabs" id="staff-view-tabs" role="tablist">
+          <button type="button" class="view-tab-btn active" data-staff-tab="all" role="tab" aria-selected="true">All <span class="view-tab-count" id="staff-tab-count-all">0</span></button>
+          <button type="button" class="view-tab-btn" data-staff-tab="active" role="tab" aria-selected="false">Active <span class="view-tab-count" id="staff-tab-count-active">0</span></button>
+          <button type="button" class="view-tab-btn" data-staff-tab="inactive" role="tab" aria-selected="false">Inactive <span class="view-tab-count" id="staff-tab-count-inactive">0</span></button>
+        </div>
+
+        <div class="table-toolbar">
+          <div class="table-search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="staff-table-search" class="table-search-input" placeholder="Search staff by name, ID, @username, position, or contact..." aria-label="Search staff">
+            <button type="button" class="table-search-clear-btn" id="staff-table-search-clear" hidden title="Clear search">✕</button>
+          </div>
+          <span class="table-records-badge" id="staff-records-count"></span>
+        </div>
+
+        <div class="table-container" tabindex="0" role="region" aria-label="Staff directory">
+          <table class="data-table kp-table data-table--admin-staff">
+            <colgroup>
+              <col style="width: 25%;">
+              <col style="width: 21%;">
+              <col style="width: 14%;">
+              <col style="width: 16%;">
+              <col style="width: 24%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" class="col-identity-head col-align-left">Staff Information</th>
+                <th scope="col" class="col-align-left">Contact Information</th>
+                <th scope="col" class="col-align-center">Account Status</th>
+                <th scope="col" class="col-align-left">Recent Activity</th>
+                <th scope="col" class="col-align-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="staff-table-body"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="staff-empty" hidden>
+          <span class="empty-state-msg">No staff accounts found.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCOUNTS CREATION / EDIT VIEW -->
     <section class="view" id="view-accounts" hidden>
       <div class="section-card">
         <h2>Accounts</h2>
         <p class="section-sub">Create resident and staff accounts.</p>
-          <div class="account-type-picker" id="account-type-picker">
+        <div class="account-type-picker" id="account-type-picker">
           <p class="account-type-question">What kind of account are you creating?</p>
           <div class="account-type-options">
             <button type="button" class="account-type-option" id="choose-resident">
@@ -347,10 +486,11 @@
             </button>
           </div>
         </div>
+
         <form id="patient-form" class="record-form" hidden>
           <input type="hidden" id="patient-form-id">
           <h3 id="patient-form-title">Add Patient</h3>
-          <p class="patient-new-note">Fields marked <span class="req">*</span> are required. The rest can be filled in later with Edit details.</p>
+          <p class="patient-new-note">Fields marked <span class="req">*</span> are required. The rest can be filled in later.</p>
 
           <fieldset class="patient-new-section">
             <legend>Account login</legend>
@@ -395,69 +535,135 @@
             </div>
           </fieldset>
 
-          <fieldset class="patient-new-section">
-            <legend>Photo</legend>
-            <input type="file" id="patient-photo" disabled aria-describedby="patient-photo-note">
-            <p class="patient-new-note" id="patient-photo-note">Photo upload will be available once the system's server (backend) is ready.</p>
-          </fieldset>
           <p id="patient-form-error" class="error-message" role="alert" hidden></p>
           <div class="form-actions">
-            <button type="submit" class="primary-btn">
-              <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                <polyline points="7 3 7 8 15 8"></polyline>
-              </svg>
-              <span>Save Patient</span>
-            </button>
-            <button type="button" class="ghost-btn" id="patient-form-cancel">
-              <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-              <span>Cancel</span>
-            </button>
+            <button type="submit" class="primary-btn"><span>Save Patient</span></button>
+            <button type="button" class="ghost-btn" id="patient-form-cancel"><span>Cancel</span></button>
           </div>
         </form>
 
         <form id="staff-form" class="record-form" hidden>
-          <h3>New staff account</h3>
+          <h3>New Staff Account</h3>
           <div class="form-grid">
             <div class="form-field"><label for="staff-name">Full name <span class="req">*</span></label><input type="text" id="staff-name" required></div>
-            <div class="form-field"><label for="staff-username">Username <span class="req">*</span></label><input type="text" id="staff-username" autocomplete="off" required></div>
+            <div class="form-field"><label for="staff-username">Username <span class="req">*</span></label><input type="text" id="staff-username" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" required></div>
             <div class="form-field"><label for="staff-password">Password <span class="req">*</span></label><input type="text" id="staff-password" autocomplete="new-password" required></div>
             <div class="form-field"><label for="staff-position">Position (optional)</label><input type="text" id="staff-position" placeholder="e.g. Barangay health worker"></div>
+            <div class="form-field"><label for="staff-contact">Contact number</label><input type="tel" id="staff-contact" placeholder="e.g. 0917 123 4567"></div>
+            <div class="form-field"><label for="staff-email">Email (optional)</label><input type="email" id="staff-email" placeholder="e.g. nurse@brgy386.local"></div>
+            <div class="form-field form-field--full">
+              <label for="staff-photo">Profile Image (Optional · Temporary local preview)</label>
+              <input type="file" id="staff-photo" accept="image/jpeg,image/png,image/webp">
+              <div id="staff-photo-preview-wrap" class="staff-photo-preview-wrap" hidden>
+                <img id="staff-photo-preview" alt="Staff preview" class="staff-photo-preview">
+                <button type="button" class="ghost-btn kp-btn-sm" id="staff-photo-remove">Remove image</button>
+              </div>
+            </div>
           </div>
-          <p id="staff-form-error" class="error-message" hidden></p>
+          <p id="staff-form-error" class="error-message" role="alert" hidden></p>
           <div class="form-actions">
-            <button type="submit" class="primary-btn"><span>Create staff account</span></button>
+            <button type="submit" class="primary-btn"><span>Create Staff Account</span></button>
             <button type="button" class="ghost-btn" id="staff-form-cancel"><span>Cancel</span></button>
           </div>
         </form>
       </div>
     </section>
-    
+
+    <!-- CENTRALIZED REQUEST MANAGEMENT -->
+    <section class="view" id="view-requests" hidden>
+      <div class="section-card">
+        <div class="section-head">
+          <div class="section-head-text">
+            <h2>Request Management</h2>
+            <p class="section-sub">Review and process pending event deletion requests, account status changes, and staff edit requests.</p>
+          </div>
+        </div>
+
+        <div class="view-tabs" id="requests-status-tabs" role="tablist">
+          <button type="button" class="view-tab-btn active" data-req-status="all" role="tab" aria-selected="true">All <span class="view-tab-count" id="req-count-all">0</span></button>
+          <button type="button" class="view-tab-btn" data-req-status="pending" role="tab" aria-selected="false">Pending <span class="view-tab-count" id="req-count-pending">0</span></button>
+          <button type="button" class="view-tab-btn" data-req-status="approved" role="tab" aria-selected="false">Approved <span class="view-tab-count" id="req-count-approved">0</span></button>
+          <button type="button" class="view-tab-btn" data-req-status="rejected" role="tab" aria-selected="false">Rejected <span class="view-tab-count" id="req-count-rejected">0</span></button>
+        </div>
+
+        <div class="filter-toolbar">
+          <div class="table-search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="requests-search" class="table-search-input" placeholder="Search by Request ID, user, record, or reason..." aria-label="Search requests">
+            <button type="button" class="table-search-clear-btn" id="requests-search-clear" hidden title="Clear search">✕</button>
+          </div>
+          <div class="filter-controls-row">
+            <select id="requests-category-filter" class="filter-select" aria-label="Filter by request category">
+              <option value="all">All Categories</option>
+              <option value="event_deletion">Event Deletion</option>
+              <option value="patient_status">Patient Account</option>
+              <option value="staff_status">Staff Account</option>
+              <option value="edit_request">Edit Requests</option>
+            </select>
+            <span class="table-records-badge" id="requests-records-count">0 requests</span>
+          </div>
+        </div>
+
+        <div class="table-container" tabindex="0" role="region" aria-label="Approval requests queue">
+          <table class="data-table kp-table data-table--requests">
+            <colgroup>
+              <col style="width: 8%;">
+              <col style="width: 11%;">
+              <col style="width: 13%;">
+              <col style="width: 13%;">
+              <col style="width: 10%;">
+              <col style="width: 10%;">
+              <col style="width: 11%;">
+              <col style="width: 24%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" class="col-align-left">ID</th>
+                <th scope="col" class="col-align-left">Type</th>
+                <th scope="col" class="col-align-left">Requesting Staff</th>
+                <th scope="col" class="col-align-left">Related Record</th>
+                <th scope="col" class="col-align-left">Reason</th>
+                <th scope="col" class="col-align-center">Submitted</th>
+                <th scope="col" class="col-align-center">Status</th>
+                <th scope="col" class="col-align-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="requests-table-body"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="requests-empty" hidden>
+          <span class="empty-state-msg">No requests match your current filters.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- EVENTS -->
     <section class="view" id="view-schedule" hidden>
       <div class="section-card">
         <h2>Events</h2>
         <p class="section-sub">All health events and checkups posted for barangay residents.</p>
         <div id="calendar-widget-container"></div>
-        <div class="table-container table-container--schedule">
-          <table class="data-table data-table--schedule data-table--admin-schedule">
+        <div class="table-container table-container--schedule" tabindex="0" role="region" aria-label="Health events table">
+          <table class="data-table kp-table data-table--schedule data-table--admin-schedule">
             <colgroup>
-              <col class="col-date" style="width: 13%;">
-              <col class="col-time" style="width: 17%;">
-              <col class="col-reason" style="width: 26%;">
-              <col class="col-location" style="width: 22%;">
-              <col class="col-audience" style="width: 22%;">
+              <col style="width: 11%;">
+              <col style="width: 16%;">
+              <col style="width: 21%;">
+              <col style="width: 15%;">
+              <col style="width: 12%;">
+              <col style="width: 25%;">
             </colgroup>
-            <thead> 
-              <tr>  
-                <th class="col-date">Date</th>
-                <th class="col-time">Time</th>
-                <th class="col-reason">Event</th>
-                <th class="col-location">Location</th>
-                <th class="col-audience">Who should attend</th>
+            <thead>
+              <tr>
+                <th scope="col" class="col-align-center">Date</th>
+                <th scope="col" class="col-align-center">Time</th>
+                <th scope="col" class="col-align-left">Event</th>
+                <th scope="col" class="col-align-left">Location</th>
+                <th scope="col" class="col-align-left">Audience</th>
+                <th scope="col" class="col-align-center">Actions</th>
               </tr>
             </thead>
             <tbody id="schedule-table-body"></tbody>
@@ -466,31 +672,125 @@
       </div>
     </section>
 
+    <!-- ADMIN ACTIVITY LOGS (READ-ONLY) -->
+    <section class="view" id="view-activity-logs" hidden>
+      <div class="section-card">
+        <div class="section-head">
+          <div class="section-head-text">
+            <h2>Activity Logs</h2>
+            <p class="section-sub">Read-only audit trail of simulated actions performed by Admin and Staff across modules.</p>
+          </div>
+        </div>
+
+        <div class="view-tabs" id="admin-logs-role-tabs" role="tablist">
+          <button type="button" class="view-tab-btn active" data-log-role="all" role="tab" aria-selected="true">All Activities <span class="view-tab-count" id="log-count-all">0</span></button>
+          <button type="button" class="view-tab-btn" data-log-role="admin" role="tab" aria-selected="false">Admin Activities <span class="view-tab-count" id="log-count-admin">0</span></button>
+          <button type="button" class="view-tab-btn" data-log-role="staff" role="tab" aria-selected="false">Staff Activities <span class="view-tab-count" id="log-count-staff">0</span></button>
+        </div>
+
+        <div class="logs-filter-grid">
+          <div class="table-search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="admin-logs-search" class="table-search-input" placeholder="Search activity, user, description, or record..." aria-label="Search activity logs">
+            <button type="button" class="table-search-clear-btn" id="admin-logs-search-clear" hidden title="Clear search">✕</button>
+          </div>
+          <select id="admin-logs-user" class="filter-select" aria-label="Filter by user">
+            <option value="all">All Users</option>
+          </select>
+          <select id="admin-logs-type" class="filter-select" aria-label="Filter by activity type">
+            <option value="all">All Activity Types</option>
+            <option value="auth">Authentication</option>
+            <option value="create">Creation</option>
+            <option value="update">Update</option>
+            <option value="status_change">Status Change</option>
+            <option value="request">Request</option>
+            <option value="approval">Approval / Rejection</option>
+            <option value="prescription">Prescription</option>
+          </select>
+          <select id="admin-logs-module" class="filter-select" aria-label="Filter by module">
+            <option value="all">All Modules</option>
+            <option value="Authentication">Authentication</option>
+            <option value="Patients">Patients</option>
+            <option value="Staff">Staff</option>
+            <option value="Events">Events</option>
+            <option value="Prescriptions">Prescriptions</option>
+            <option value="Requests">Requests</option>
+          </select>
+          <div class="date-range-pair">
+            <input type="date" id="admin-logs-date-from" class="filter-date" aria-label="From date" title="From date">
+            <span>to</span>
+            <input type="date" id="admin-logs-date-to" class="filter-date" aria-label="To date" title="To date">
+          </div>
+          <select id="admin-logs-sort" class="filter-select" aria-label="Sort activities">
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="user">User Name (A–Z)</option>
+            <option value="module">Module (A–Z)</option>
+          </select>
+        </div>
+
+        <div class="logs-meta-bar">
+          <span class="table-records-badge" id="admin-logs-count">0 entries</span>
+          <button type="button" class="ghost-btn kp-btn-sm" id="admin-logs-reset-filters">Clear Filters</button>
+        </div>
+
+        <div class="table-container" tabindex="0" role="region" aria-label="System activity audit logs">
+          <table class="data-table kp-table data-table--logs">
+            <colgroup>
+              <col style="width: 16%;">
+              <col style="width: 16%;">
+              <col style="width: 11%;">
+              <col style="width: 22%;">
+              <col style="width: 13%;">
+              <col style="width: 13%;">
+              <col style="width: 9%;">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col" class="col-align-left">User</th>
+                <th scope="col" class="col-align-left">Activity</th>
+                <th scope="col" class="col-align-left">Module</th>
+                <th scope="col" class="col-align-left">Description</th>
+                <th scope="col" class="col-align-center">Date &amp; Time</th>
+                <th scope="col" class="col-align-left">Changes / Record</th>
+                <th scope="col" class="col-align-center">Details</th>
+              </tr>
+            </thead>
+            <tbody id="admin-logs-table-body"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="admin-logs-empty" hidden>
+          <span class="empty-state-msg">No activity logs recorded yet. Perform actions across the portal to generate entries.</span>
+        </div>
+        <div class="pagination-bar" id="admin-logs-pagination" hidden></div>
+      </div>
+    </section>
+
+    <!-- USER GUIDE -->
     <section class="view" id="view-guide" hidden>
       <div class="minimal-guide">
         <div class="guide-hero-minimal">
           <h2>Administrator Guide</h2>
-          <p>A concise operational reference for managing resident registrations, clinic schedule oversight, and portal access in Barangay 386.</p>
+          <p>Operational reference for managing resident and staff accounts, reviewing requests, and auditing system activity in Barangay 386.</p>
         </div>
 
         <div class="guide-section-minimal">
           <div class="guide-section-header">
             <span class="guide-section-index">01</span>
-            <h3 class="guide-section-title">Dashboard Overview & System Statistics</h3>
+            <h3 class="guide-section-title">Patients &amp; Staff Directory</h3>
           </div>
-          <p class="guide-lead">Monitor community healthcare coverage and appointment flow across Barangay 386 in real time.</p>
+          <p class="guide-lead">Use the Patients and Staff tabs side-by-side to inspect full profiles and manage access.</p>
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Active vs. Archived Counts:</strong> Review total resident records and temporarily paused profiles at a glance.</div>
+              <div><strong>Staff Activation &amp; Deactivation:</strong> Deactivate a staff account directly to restrict access to protected Staff sections while keeping all history intact.</div>
             </li>
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Scheduled Consultations:</strong> Track total upcoming clinic visits booked through the community portal.</div>
-            </li>
-            <li class="guide-flow-item">
-              <span class="guide-flow-bullet"></span>
-              <div><strong>Live Activity:</strong> Monitor recently processed registrations and system updates.</div>
+              <div><strong>Patient Status Approval:</strong> Patient activation and deactivation requests follow the Request Management approval workflow.</div>
             </li>
           </ul>
         </div>
@@ -498,25 +798,13 @@
         <div class="guide-section-minimal">
           <div class="guide-section-header">
             <span class="guide-section-index">02</span>
-            <h3 class="guide-section-title">Patient Directory & Account Management</h3>
+            <h3 class="guide-section-title">Centralized Request Management</h3>
           </div>
-          <p class="guide-lead">Maintain accurate resident records, configure login credentials, and handle profile inquiries.</p>
+          <p class="guide-lead">Review Event Deletion, Patient Status, Staff Status, and Staff Edit requests from one queue.</p>
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Click to View Profile:</strong> Click any patient row to open their full file, complete address, prescription records, and consultation history.</div>
-            </li>
-            <li class="guide-flow-item">
-              <span class="guide-flow-bullet"></span>
-              <div><strong>Account Registration:</strong> Click "Add Patient" to register a verified resident with their complete home address and temporary password.</div>
-            </li>
-            <li class="guide-flow-item">
-              <span class="guide-flow-bullet"></span>
-              <div><strong>Editing & Password Resets:</strong> Click "Edit" on a patient row to update contact information or reset a forgotten password.</div>
-            </li>
-            <li class="guide-flow-item">
-              <span class="guide-flow-bullet"></span>
-              <div><strong>No Deletion:</strong> Records cannot be deleted. All changes are logged so mistakes can be traced. To stop a resident from logging in, use "Archive" instead.</div>
+              <div><strong>Original vs. Proposed Review:</strong> Edit requests display original values alongside proposed changes before you approve or reject with remarks.</div>
             </li>
           </ul>
         </div>
@@ -524,48 +812,14 @@
         <div class="guide-section-minimal">
           <div class="guide-section-header">
             <span class="guide-section-index">03</span>
-            <h3 class="guide-section-title">Barangay Health Events & Interactive Calendar</h3>
+            <h3 class="guide-section-title">Activity Audit Logs</h3>
           </div>
-          <p class="guide-lead">Monitor barangay health events and checkups via monthly calendar or tabular list view.</p>
-          <ul class="guide-flow-list">
-            <li class="guide-flow-item">
-              <span class="guide-flow-bullet"></span>
-              <div><strong>Calendar View:</strong> View all posted Barangay 386 health events plotted on the interactive monthly grid.</div>
-            </li>
-            <li class="guide-flow-item">
-              <span class="guide-flow-bullet"></span>
-              <div><strong>Click-to-View Event Details:</strong> Click any event chip on the calendar or any row in Table List view to see its full date, time, location, target audience, and notes.</div>
-            </li>
-            <li class="guide-flow-item">
-              <span class="guide-flow-bullet"></span>
-              <div><strong>Navigation & Switching:</strong> Use the previous/next arrows and "Today" button to move through dates, or toggle to Table List view anytime.</div>
-            </li>
-          </ul>
-        </div>
-
-        <div class="guide-section-minimal">
-          <div class="guide-section-header">
-            <span class="guide-section-index">04</span>
-            <h3 class="guide-section-title">Common Administrative Questions</h3>
-          </div>
-          <div class="guide-minimal-faq">
-            <div class="guide-faq-card">
-              <div class="guide-faq-q">How do I assist a resident who forgot their password?</div>
-              <p class="guide-faq-a">Open the Patients table, find the resident, click "Edit", input their new password into the password field, and save. The change applies immediately.</p>
-            </div>
-            <div class="guide-faq-card">
-              <div class="guide-faq-q">Can I delete a patient or record?</div>
-              <p class="guide-faq-a">No. To protect medical history, nothing can be deleted. Use "Archive" to pause a resident's login access; all their records are kept.</p>
-            </div>
-            <div class="guide-faq-card">
-              <div class="guide-faq-q">How do I use the sidebar collapse feature?</div>
-              <p class="guide-faq-a">Click "Collapse Sidebar" above your profile card to collapse the navigation into an icon rail, giving full width to calendar and tables.</p>
-            </div>
-          </div>
+          <p class="guide-lead">Filter real-time frontend actions by role, user, module, activity type, and date range.</p>
         </div>
       </div>
     </section>
 
+    <!-- PROFILE SETTINGS -->
     <section class="view" id="view-profile" hidden>
       <div class="section-card">
         <h2>Profile Settings</h2>
@@ -599,6 +853,10 @@
             <span class="profile-field-label">Health Center</span>
             <div class="field-value">Barangay 386 Health Center, Manila</div>
           </div>
+          <div class="profile-field">
+            <span class="profile-field-label">Data Storage Mode</span>
+            <div class="field-value">Temporary Local Browser Storage (Pre-Database Prototype)</div>
+          </div>
         </div>
 
         <div class="profile-footer-bar">
@@ -610,14 +868,17 @@
             </svg>
             <span>Portal credentials and role permissions are managed by Barangay 386 Health Center.</span>
           </p>
-          <button type="button" class="ghost-btn profile-logout-btn" data-action="logout">
-            <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-            <span>Log out</span>
-          </button>
+          <div class="profile-footer-actions">
+            <button type="button" class="ghost-btn" data-action="reset-demo">Reset Demo Data</button>
+            <button type="button" class="ghost-btn profile-logout-btn" data-action="logout">
+              <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+              <span>Log out</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -629,6 +890,7 @@
 
 <script src="/shared/js/data.js"></script>
 <script src="/shared/js/app.js"></script>
+<script src="/shared/js/modals.js"></script>
 <script src="/shared/js/calendar.js"></script>
 <script src="/shared/js/walkthrough.js"></script>
 <script src="admin.js"></script>

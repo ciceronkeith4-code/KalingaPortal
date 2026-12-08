@@ -1,6 +1,5 @@
 const STATIC_ACCOUNTS = {
-  'admin.linkod': { password: 'linkodadmin', role: 'admin', name: 'Admin LINKod' },
-  'staff.linkod': { password: 'linkodstaff123', role: 'staff', name: 'Staff LINKod' }
+  'admin.linkod': { password: 'linkodadmin', role: 'admin', name: 'Admin LINKod' }
 };
 
 const ROLE_DISPLAY = {
@@ -413,6 +412,18 @@ function finalizeLoginWithAnimation(auth) {
     }
   }
   setSession(auth.username, auth.role, auth.name, auth.patientId, acceptedAt);
+
+  if (typeof ActivityLogService !== 'undefined') {
+    ActivityLogService.record({
+      actor: auth,
+      activity: 'Logged In',
+      activityType: 'auth',
+      module: 'Authentication',
+      description: `${auth.name || auth.username} signed in to the ${(ROLE_DISPLAY[auth.role] || ROLE_DISPLAY.resident).workspace}.`,
+      relatedRecordId: auth.patientId || auth.username,
+      relatedRecordLabel: `@${auth.username}`
+    });
+  }
 
   const targetUrl = dashboardUrlForRole(auth.role);
   const roleInfo = ROLE_DISPLAY[auth.role] || ROLE_DISPLAY.resident;

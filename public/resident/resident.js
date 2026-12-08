@@ -21,6 +21,51 @@ function renderDashboardStats() {
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   if (apptEl) apptEl.textContent = EventStore.getUpcoming(todayStr).length;
+
+  renderResidentRecentActivity(patient);
+}
+
+function renderResidentRecentActivity(patient) {
+  const container = document.querySelector('#view-dashboard .activity-card');
+  if (!container) return;
+  const header = container.querySelector('.activity-card-header');
+  container.innerHTML = '';
+  if (header) container.appendChild(header);
+
+  const items = [];
+  if (patient && Array.isArray(patient.prescriptions)) {
+    patient.prescriptions.slice(-3).reverse().forEach((rx) => {
+      const meds = Array.isArray(rx.medicines) ? rx.medicines.map((m) => m.name).join(', ') : (rx.medicine || 'Prescription');
+      items.push({
+        title: `Prescription recorded (${rx.dateGiven || 'Recent'})`,
+        sub: `${meds}${rx.doctorName ? ` · ${rx.doctorName}` : ''}`
+      });
+    });
+  }
+  if (items.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'No recent activity yet.';
+    container.appendChild(empty);
+    return;
+  }
+  const list = document.createElement('div');
+  list.className = 'recent-activity-list';
+  items.forEach((it) => {
+    const row = document.createElement('div');
+    row.className = 'recent-activity-item';
+    const main = document.createElement('div');
+    const t = document.createElement('div');
+    t.className = 'recent-activity-title';
+    t.textContent = it.title;
+    const s = document.createElement('div');
+    s.className = 'recent-activity-sub';
+    s.textContent = it.sub;
+    main.append(t, s);
+    row.appendChild(main);
+    list.appendChild(row);
+  });
+  container.appendChild(list);
 }
 
 // Small helper: create an element with a class and (safe) text
@@ -150,7 +195,15 @@ async function downloadRxPhoto(rx) {
 
   const link = document.createElement('a');
   link.href = rx.photo;
-  const ext = rx.photo.split('.').pop().split('?')[0] || 'jpg';
+  let ext = 'jpg';
+  if (rx.photo.startsWith('data:image/')) {
+    const match = rx.photo.match(/^data:image\/([a-zA-Z0-9+]+);/);
+    if (match) ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+  } else if (rx.photoMeta && rx.photoMeta.name && rx.photoMeta.name.includes('.')) {
+    ext = rx.photoMeta.name.split('.').pop();
+  } else {
+    ext = rx.photo.split('.').pop().split('?')[0] || 'jpg';
+  }
   link.download = `prescription-${rx.dateGiven}.${ext}`;
   document.body.appendChild(link);
   link.click();
@@ -375,11 +428,11 @@ function renderSchedule() {
           ? `${formatTime12(ev.startTime)} – ${formatTime12(ev.endTime)}`
           : formatTime12(ev.startTime);
         const cells = [
-          ['col-date', 'Date', ev.date],
-          ['col-time', 'Time', time],
-          ['col-reason', 'Event', ev.title],
-          ['col-location', 'Location', ev.location],
-          ['col-audience', 'Who should attend', ev.audience || '-']
+          ['col-align-center cell-nowrap', 'Date', ev.date],
+          ['col-align-center cell-nowrap', 'Time', time],
+          ['col-align-left', 'Event', ev.title],
+          ['col-align-left', 'Location', ev.location],
+          ['col-align-left', 'Who should attend', ev.audience || '-']
         ];
         cells.forEach(([className, label, text]) => {
           const td = document.createElement('td');

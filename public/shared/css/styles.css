@@ -1,8 +1,6 @@
 /* ==========================================================================
-   Kalinga Portal - Barangay 603 Health Portal
-   Polished Reference-Matched Design (Navy & Red Palette)
-   Left Side & Layout 100% Preserved; Right Column Redesigned with Authentic Civic Information
-   (Zero AI Templating, No 3D Plastic Toys, No Cards, No Unnecessary Icons)
+   Kalinga Portal - Barangay 386 Health Portal
+   Material Design 3 Aligned Login & Auth Experience (Navy & Red Brand Identity)
    ========================================================================== */
 
 /* ---------- CSS Reset & Tokens ---------- */
@@ -13,7 +11,7 @@
 }
 
 :root {
-  /* Capsule-Matched Color Palette */
+  /* Kalinga Brand Color Palette */
   --navy-darkest:  #0A1138;
   --navy-dark:     #101B5C;
   --navy-primary:  #1B2A80;
@@ -22,28 +20,27 @@
 
   --red-primary:   #E01E1E;
   --red-dark:      #B30000;
-  --red-glow:      rgba(224, 30, 30, 0.38);
+  --red-glow:      rgba(224, 30, 30, 0.24);
 
-  --text-headline: #0F1A4D;   /* Dark navy headline (14:1 contrast on white) */
-  --text-body:     #5B6275;   /* Clear gray body text (WCAG AA compliant) */
-  --text-label:    #0F1A4D;
+  --text-headline: #0F172A;   /* Slate 900 headline (WCAG AAA contrast on white) */
+  --text-body:     #475569;   /* Slate 600 body text (WCAG AA compliant) */
+  --text-label:    #0F172A;
 
-  --border-field:  #9AA3B5;   /* 1.5px visible high-contrast border */
+  --border-field:  #CBD5E1;   /* Clean M3 control stroke */
   --border-focus:  #1B2A80;
 
   --error-text:    #991B1B;
   --error-bg:      #FEF2F2;
   --error-border:  #FCA5A5;
 
-  --font-family:   'Poppins', system-ui, -apple-system, sans-serif;
+  --font-family:   'Poppins', 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --radius-md:     10px;
   --radius-pill:   9999px;
 }
 
 html, body {
   width: 100%;
-  min-height: 100vh;
-  overflow-x: hidden;
+  min-height: 100dvh;
 }
 
 body {
@@ -203,106 +200,90 @@ body {
   width: 100%;
 }
 
-/* Bold Two-Line Headline with Clean Pop-Out Entrance */
+/* Bold Two-Line Headline */
 .hero-headline {
-  font-size: 2.75rem;
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
   color: var(--text-headline);
   margin-bottom: 14px;
   text-align: center;
-  animation: loginPopOut 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.08s backwards;
-  will-change: transform, opacity;
+  text-wrap: balance;
+  animation: loginPopOut 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.08s backwards;
 }
 
 .text-accent {
   color: var(--red-primary);
   display: inline-block;
-  transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1), text-shadow 0.3s ease;
-}
-
-.hero-headline:hover .text-accent {
-  transform: scale(1.05);
-  text-shadow: 0 2px 14px rgba(224, 30, 30, 0.25);
 }
 
 .hero-description {
   font-size: 0.96875rem;
   line-height: 1.6;
   color: var(--text-body);
-  margin-bottom: 22px;        /* Snug spacing */
+  margin-bottom: 24px;
   text-align: center;
-  animation: loginPopOut 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.16s backwards;
-  will-change: transform, opacity;
+  animation: loginPopOut 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.14s backwards;
 }
 
-/* Form Inputs & Accessible Controls with Smooth Pop-Out */
+/* Form Inputs & Accessible Controls */
 .input-field-group {
-  margin-bottom: 16px;        /* Snug spacing between fields */
-  animation: loginPopOut 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  will-change: transform, opacity;
+  margin-bottom: 16px;
+  animation: loginPopOut 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .input-field-group:nth-of-type(1) {
-  animation-delay: 0.24s;
+  animation-delay: 0.20s;
 }
 
 .input-field-group:nth-of-type(2) {
-  animation-delay: 0.32s;
+  animation-delay: 0.26s;
 }
 
 .input-field-group label {
   display: block;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-label);
   margin-bottom: 6px;
-  transition: color 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 0.18s ease;
 }
 
 .input-field-group:focus-within label {
   color: var(--navy-primary);
-  transform: translateX(2px);
 }
 
 .input-field-group input {
   width: 100%;
-  height: 50px;
-  min-height: 50px;
-  padding: 10px 16px;
+  min-height: 48px;
+  padding: 10px 14px;
   border: 1.5px solid var(--border-field);
   border-radius: var(--radius-md);
   font-family: inherit;
-  font-size: 0.96875rem;
+  font-size: max(1rem, 1em);
   color: var(--text-headline);
   background-color: #FFFFFF;
   outline: none;
-  letter-spacing: normal;
-  word-spacing: normal;
-  transition: border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 0.2s ease;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .input-field-group input::placeholder {
-  color: #4B5563;
+  color: #64748B;
   font-size: 0.9375rem;
-  letter-spacing: normal;
-  transition: color 0.2s ease;
 }
 
 .input-field-group input:hover {
-  border-color: #6C7A9C;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(15, 26, 77, 0.06);
+  border-color: #94A3B8;
 }
 
-.input-field-group input:focus {
+.input-field-group input:focus-visible {
   border-color: var(--navy-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(27, 42, 128, 0.12), 0 0 0 4px rgba(27, 42, 128, 0.18);
+  box-shadow: 0 0 0 3px rgba(27, 42, 128, 0.16);
+}
+
+.input-field-group input:user-invalid {
+  border-color: var(--red-primary);
 }
 
 /* Show Password & Forgot Password Row with Smooth Pop-Out */
@@ -391,14 +372,14 @@ body {
   background-color: var(--error-bg);
   border: 1px solid var(--error-border);
   color: var(--error-text);
-  font-size: 0.9375rem;
+  font-size: 0.90625rem;
   font-weight: 600;
   line-height: 1.45;
-  overflow-wrap: anywhere;
-  animation: errorPopOut 0.35s cubic-bezier(0.34, 1.4, 0.64, 1) forwards;
+  overflow-wrap: break-word;
+  animation: errorPopOut 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Primary Sign In Button Row & Smooth Button Pop-Out */
+/* Primary Sign In Button Row */
 .button-row {
   display: flex;
   align-items: center;
@@ -412,64 +393,37 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  height: 50px;
-  min-height: 50px;
-  padding: 0 36px;
-  border-radius: var(--radius-pill);
-  border: none;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 28px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
   background-color: var(--red-primary);
   color: #FFFFFF;
   font-family: inherit;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 0.96875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
   cursor: pointer;
-  box-shadow: 0 10px 24px var(--red-glow);
-  animation: btnPopOutEntrance 0.78s cubic-bezier(0.34, 1.35, 0.64, 1) 0.48s backwards;
-  will-change: transform, box-shadow;
-  transition: background-color 0.2s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Subtle Shimmer Sheen on Button */
-.sign-in-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(
-    120deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.28) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: skewX(-25deg);
-  transition: left 0.65s cubic-bezier(0.16, 1, 0.3, 1);
-  pointer-events: none;
-}
-
-.sign-in-btn:hover::before {
-  left: 140%;
+  box-shadow: 0 2px 6px rgba(224, 30, 30, 0.22);
+  animation: btnPopOutEntrance 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.32s backwards;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .sign-in-btn:hover {
   background-color: var(--red-dark);
-  box-shadow: 0 16px 32px rgba(224, 30, 30, 0.44), 0 4px 12px rgba(224, 30, 30, 0.26);
-  transform: translateY(-3px) scale(1.035);
+  box-shadow: 0 4px 12px rgba(179, 0, 0, 0.28);
 }
 
 .sign-in-btn:hover .btn-arrow-icon {
-  transform: translateX(5px);
+  transform: translateX(3px);
 }
 
 .sign-in-btn:active {
-  transform: translateY(0px) scale(0.98);
   background-color: var(--red-dark);
-  box-shadow: 0 6px 16px rgba(179, 0, 0, 0.35);
-  transition-duration: 0.1s;
+  box-shadow: 0 1px 2px rgba(179, 0, 0, 0.2);
 }
 
 .sign-in-btn:focus-visible {

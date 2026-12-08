@@ -276,388 +276,18 @@ function confirmDialog({ title, message, confirmLabel, cancelLabel, danger }) {
   });
 }
 
-/**
- * Patient Information Modal
- * Displays comprehensive patient details, prescriptions history, and consultation schedule.
- */
-function showPatientDetailsModal(patientInput) {
-  if (!patientInput) return;
-  const patient = (typeof PatientStore !== 'undefined' && patientInput.id && PatientStore.getById(patientInput.id))
-    || patientInput;
-  const existing = document.getElementById('patient-details-modal');
-  if (existing) existing.remove();
-
-  const previouslyFocused = document.activeElement;
-  const prescriptions = Array.isArray(patient.prescriptions) ? patient.prescriptions : [];
-  const d = patient.details || {};
-  const ec = d.emergencyContact || {};
-  const computedAge = (typeof calcAge === 'function' && d.birthdate) ? calcAge(d.birthdate) : null;
-  const displayAge = computedAge !== null
-    ? `${computedAge} years old`
-    : (patient.age ? `${patient.age} years old` : 'Not specified');
-
-  const overlay = document.createElement('div');
-  overlay.id = 'patient-details-modal';
-  overlay.className = 'patient-modal-overlay';
-
-  const modal = document.createElement('div');
-  modal.className = 'patient-modal';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-labelledby', 'patient-modal-heading');
-
-  // Header
-  const header = document.createElement('div');
-  header.className = 'patient-modal-header';
-
-  const userBlock = document.createElement('div');
-  userBlock.className = 'patient-modal-user-block';
-
-  const avatar = document.createElement('div');
-  avatar.className = 'patient-modal-avatar';
-  avatar.textContent = initials(patient.name || patient.username);
-
-  const nameGroup = document.createElement('div');
-  nameGroup.className = 'patient-modal-name-group';
-  const nameHeading = document.createElement('h2');
-  nameHeading.id = 'patient-modal-heading';
-  nameHeading.className = 'patient-modal-name';
-  nameHeading.textContent = patient.name || patient.username;
-
-  const metaRow = document.createElement('div');
-  metaRow.className = 'patient-modal-meta';
-
-  const userTag = document.createElement('span');
-  userTag.className = 'patient-modal-username';
-  userTag.textContent = `@${patient.username}`;
-
-  const statusBadge = document.createElement('span');
-  statusBadge.className = `status-pill ${patient.archived ? 'archived' : 'active'}`;
-  statusBadge.textContent = patient.archived ? 'Archived' : 'Active';
-
-  metaRow.appendChild(userTag);
-  metaRow.appendChild(statusBadge);
-  nameGroup.appendChild(nameHeading);
-  nameGroup.appendChild(metaRow);
-  userBlock.appendChild(avatar);
-  userBlock.appendChild(nameGroup);
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'modal-close-btn';
-  closeBtn.setAttribute('aria-label', 'Close');
-  closeBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-  closeBtn.addEventListener('click', close);
-
-  header.appendChild(userBlock);
-  header.appendChild(closeBtn);
-  modal.appendChild(header);
-
-  // Details & Credentials Grid
-  const grid = document.createElement('div');
-  grid.className = 'patient-details-grid';
-
-  const heightWeight = (d.heightCm || d.weightKg)
-    ? `${d.heightCm ? d.heightCm + ' cm' : '-'} / ${d.weightKg ? d.weightKg + ' kg' : '-'}`
-    : 'Not recorded';
-  const ecSummary = ec.name
-    ? `${ec.name}${ec.relationship ? ' (' + ec.relationship + ')' : ''}${ec.contactNumber ? ' · ' + ec.contactNumber : ''}`
-    : 'Not recorded';
-
-  const fields = [
-    { label: 'Username', value: patient.username || '-' },
-    { label: 'Age / Sex', value: d.sex ? `${displayAge} · ${d.sex}` : displayAge },
-    { label: 'Birthdate', value: d.birthdate || 'Not recorded' },
-    { label: 'Contact Number', value: d.contactNumber || 'Not recorded' },
-    { label: 'Barangay Address', value: patient.address || 'Not specified', full: true },
-    { label: 'Blood Type', value: d.bloodType || 'Unknown' },
-    { label: 'Height / Weight', value: heightWeight },
-    { label: 'Allergies', value: (d.allergies && d.allergies.length) ? d.allergies.join(', ') : 'None recorded', full: true },
-    { label: 'Existing Conditions', value: (d.conditions && d.conditions.length) ? d.conditions.join(', ') : 'None recorded', full: true },
-    { label: 'Maintenance Medicines', value: (d.maintenanceMeds && d.maintenanceMeds.length) ? d.maintenanceMeds.join(', ') : 'None recorded', full: true },
-    { label: 'Emergency Contact', value: ecSummary, full: true }
-  ];
-
-  fields.forEach(f => {
-    const box = document.createElement('div');
-    box.className = 'patient-detail-box' + (f.full ? ' patient-detail-box--full' : '');
-    const lbl = document.createElement('div');
-    lbl.className = 'patient-detail-label';
-    lbl.textContent = f.label;
-    const val = document.createElement('div');
-    val.className = 'patient-detail-val';
-    val.textContent = f.value;
-    box.appendChild(lbl);
-    box.appendChild(val);
-    grid.appendChild(box);
-  });
-
-  if (session && session.role === 'admin') {
-    const pwdBox = document.createElement('div');
-    pwdBox.className = 'patient-detail-box patient-detail-box--full';
-    const pwdLbl = document.createElement('div');
-    pwdLbl.className = 'patient-detail-label';
-    pwdLbl.textContent = 'Account Password';
-
-    const pwdRow = document.createElement('div');
-    pwdRow.className = 'patient-detail-secret-row';
-
-    const pwdVal = document.createElement('div');
-    pwdVal.className = 'patient-detail-val';
-    const realPwd = patient.password || 'Not set';
-    let revealed = false;
-    pwdVal.textContent = patient.password ? '••••••••' : 'Not set';
-
-    pwdRow.appendChild(pwdVal);
-
-    if (patient.password) {
-      const revealBtn = document.createElement('button');
-      revealBtn.type = 'button';
-      revealBtn.className = 'patient-secret-toggle-btn';
-      revealBtn.textContent = 'Show';
-      revealBtn.addEventListener('click', () => {
-        revealed = !revealed;
-        pwdVal.textContent = revealed ? realPwd : '••••••••';
-        revealBtn.textContent = revealed ? 'Hide' : 'Show';
-      });
-      pwdRow.appendChild(revealBtn);
-    }
-
-    pwdBox.appendChild(pwdLbl);
-    pwdBox.appendChild(pwdRow);
-    grid.appendChild(pwdBox);
-  }
-  modal.appendChild(grid);
-
-  // Prescriptions Section
-  const rxSection = document.createElement('div');
-  rxSection.className = 'patient-history-section';
-  const rxTitle = document.createElement('h3');
-  rxTitle.className = 'patient-history-title';
-  rxTitle.innerHTML = `Prescriptions Record <span class="patient-history-count">${prescriptions.length}</span>`;
-  rxSection.appendChild(rxTitle);
-
-  if (prescriptions.length === 0) {
-    const emptyRx = document.createElement('div');
-    emptyRx.className = 'patient-history-empty';
-    emptyRx.textContent = 'No prescription records logged.';
-    rxSection.appendChild(emptyRx);
-  } else {
-    const rxList = document.createElement('div');
-    rxList.className = 'patient-history-list';
-    prescriptions.forEach(rx => {
-      const item = document.createElement('div');
-      item.className = 'patient-history-item';
-      const main = document.createElement('div');
-      main.className = 'patient-history-item-main';
-      const t = document.createElement('div');
-      t.className = 'patient-history-item-title';
-      const s = document.createElement('div');
-      s.className = 'patient-history-item-sub';
-
-      if (Array.isArray(rx.medicines) && rx.medicines.length > 0) {
-        t.textContent = rx.medicines.map((m) => `${m.name} (${m.dose} ${m.unit})`).join(', ');
-        const metaParts = [];
-        if (rx.dateGiven) metaParts.push(rx.dateGiven);
-        if (rx.doctorName) metaParts.push(rx.doctorName);
-        s.textContent = metaParts.join(' · ') || 'Prescribed regimen';
-        main.appendChild(t);
-        main.appendChild(s);
-
-        const pill = document.createElement('span');
-        pill.className = 'status-pill fulfilled';
-        pill.textContent = `${rx.medicines.length} med${rx.medicines.length === 1 ? '' : 's'}`;
-        item.appendChild(main);
-        item.appendChild(pill);
-      } else {
-        t.textContent = rx.medicine || 'Prescription';
-        s.textContent = rx.notes ? `Instructions: ${rx.notes}` : 'Standard regimen';
-        main.appendChild(t);
-        main.appendChild(s);
-
-        const pill = document.createElement('span');
-        pill.className = `status-pill ${rx.status === 'fulfilled' ? 'fulfilled' : 'requested'}`;
-        pill.textContent = rx.status === 'fulfilled' ? 'Fulfilled' : 'Requested';
-        item.appendChild(main);
-        item.appendChild(pill);
-      }
-
-      rxList.appendChild(item);
-    });
-    rxSection.appendChild(rxList);
-  }
-  modal.appendChild(rxSection);
-
-  // Actions Footer
-  const actions = document.createElement('div');
-  actions.className = 'patient-modal-actions';
-
-  if (session && session.role === 'admin' && typeof openPatientForm === 'function') {
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'primary-btn';
-    editBtn.textContent = 'Edit Patient Record';
-    editBtn.addEventListener('click', () => {
-      close();
-      openPatientForm(patient);
-    });
-    actions.appendChild(editBtn);
-  }
-
-  const closeFootBtn = document.createElement('button');
-  closeFootBtn.type = 'button';
-  closeFootBtn.className = 'ghost-btn';
-  closeFootBtn.textContent = 'Close';
-  closeFootBtn.addEventListener('click', close);
-  actions.appendChild(closeFootBtn);
-
-  modal.appendChild(actions);
-  overlay.appendChild(modal);
-  document.body.appendChild(overlay);
-  closeBtn.focus();
-
-  function close() {
-    document.removeEventListener('keydown', onKey);
-    overlay.remove();
-    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
-      previouslyFocused.focus();
-    }
-  }
-  function onKey(e) {
-    if (e.key === 'Escape') close();
-  }
-  document.addEventListener('keydown', onKey);
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
+// Helper to check whether the current Staff user is still Active in StaffService
+function isCurrentStaffActive() {
+  if (!session || session.role !== 'staff') return true;
+  if (typeof StaffService === 'undefined') return true;
+  const rec = StaffService.getByUsername(session.username);
+  return rec ? !!rec.active : true;
 }
 
-/**
- * Barangay Health Event Details Modal
- * Opens when an event chip on the calendar or an event row in the table is clicked.
- */
-function showEventDetailsModal(ev) {
-  if (!ev) return;
-  const existing = document.getElementById('event-details-modal');
-  if (existing) existing.remove();
-
-  const previouslyFocused = document.activeElement;
-  const overlay = document.createElement('div');
-  overlay.id = 'event-details-modal';
-  overlay.className = 'appt-modal-overlay';
-
-  const modal = document.createElement('div');
-  modal.className = 'appt-modal';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-labelledby', 'event-modal-heading');
-
-  const header = document.createElement('div');
-  header.className = 'appt-modal-header';
-  const heading = document.createElement('h3');
-  heading.id = 'event-modal-heading';
-  heading.textContent = ev.title || 'Health Event';
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'modal-close-btn';
-  closeBtn.setAttribute('aria-label', 'Close');
-  closeBtn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-  closeBtn.addEventListener('click', close);
-
-  header.appendChild(heading);
-  header.appendChild(closeBtn);
-  modal.appendChild(header);
-
-  const body = document.createElement('div');
-  body.className = 'appt-modal-body';
-
-  const startStr = formatTime12Shared(ev.startTime || ev.time);
-  const endStr = ev.endTime ? formatTime12Shared(ev.endTime) : '';
-  const timeText = endStr ? `${startStr} – ${endStr}` : (startStr || 'TBD');
-
-  const infoItems = [
-    {
-      label: 'Date',
-      val: formatLongDateShared(ev.date),
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>'
-    },
-    {
-      label: 'Time',
-      val: timeText,
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>'
-    },
-    {
-      label: 'Location',
-      val: ev.location || 'Barangay 386 Health Center',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>'
-    },
-    {
-      label: 'Who Should Attend',
-      val: ev.audience || 'All Barangay 386 Residents',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>'
-    }
-  ];
-
-  if (ev.notes) {
-    infoItems.push({
-      label: 'Notes & Reminders',
-      val: ev.notes,
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>'
-    });
-  }
-
-  infoItems.forEach((item) => {
-    const row = document.createElement('div');
-    row.className = 'appt-info-row';
-    const ic = document.createElement('div');
-    ic.className = 'appt-info-icon';
-    ic.innerHTML = item.icon;
-    const content = document.createElement('div');
-    content.className = 'appt-info-content';
-    const lbl = document.createElement('div');
-    lbl.className = 'appt-info-label';
-    lbl.textContent = item.label;
-    const v = document.createElement('div');
-    v.className = 'appt-info-val';
-    v.textContent = item.val;
-    content.appendChild(lbl);
-    content.appendChild(v);
-    row.appendChild(ic);
-    row.appendChild(content);
-    body.appendChild(row);
-  });
-  modal.appendChild(body);
-
-  const actions = document.createElement('div');
-  actions.className = 'appt-modal-actions';
-
-  const closeFootBtn = document.createElement('button');
-  closeFootBtn.type = 'button';
-  closeFootBtn.className = 'ghost-btn';
-  closeFootBtn.textContent = 'Close';
-  closeFootBtn.addEventListener('click', close);
-  actions.appendChild(closeFootBtn);
-
-  modal.appendChild(actions);
-  overlay.appendChild(modal);
-  document.body.appendChild(overlay);
-  closeBtn.focus();
-
-  function close() {
-    document.removeEventListener('keydown', onKey);
-    overlay.remove();
-    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
-      previouslyFocused.focus();
-    }
-  }
-  function onKey(e) {
-    if (e.key === 'Escape') close();
-  }
-  document.addEventListener('keydown', onKey);
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
+function getCurrentStaffRecord() {
+  if (!session || session.role !== 'staff') return null;
+  if (typeof StaffService === 'undefined') return null;
+  return StaffService.getByUsername(session.username);
 }
 
 /**
@@ -810,198 +440,119 @@ function showAppointmentDetailsModal(appt, userRole, onUpdate) {
   });
 }
 
-/**
- * Prescription Details & Printable Slip Modal
- */
-function showPrescriptionDetailsModal(rx, role, onUpdate) {
-  if (!rx) return;
-  const existing = document.getElementById('prescription-details-modal');
-  if (existing) existing.remove();
+function renderNotificationsPanel() {
+  const panel = document.getElementById('notif-dropdown');
+  const btn = document.getElementById('notif-btn');
+  if (!panel || !session || typeof NotificationService === 'undefined') return;
 
-  const previouslyFocused = document.activeElement;
-  const overlay = document.createElement('div');
-  overlay.id = 'prescription-details-modal';
-  overlay.className = 'appt-modal-overlay';
+  const items = NotificationService.getForUser(session.role, session.username);
+  const unreadCount = items.filter((n) => !n.read).length;
 
-  const modal = document.createElement('div');
-  modal.className = 'appt-modal';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-labelledby', 'rx-modal-heading');
+  const dot = btn ? btn.querySelector('.notif-dot') : null;
+  if (dot) dot.style.display = unreadCount > 0 ? 'block' : 'none';
+
+  let badge = document.getElementById('notif-unread-badge');
+  if (btn) {
+    if (!badge && unreadCount > 0) {
+      badge = document.createElement('span');
+      badge.id = 'notif-unread-badge';
+      badge.className = 'notif-count-badge';
+      btn.appendChild(badge);
+    }
+    if (badge) {
+      badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+      badge.hidden = unreadCount === 0;
+    }
+  }
+
+  panel.innerHTML = '';
 
   const header = document.createElement('div');
-  header.className = 'appt-modal-header';
-
-  const titleGroup = document.createElement('div');
-  const title = document.createElement('h3');
-  title.id = 'rx-modal-heading';
-  title.className = 'appt-modal-title';
-  title.textContent = 'Prescription Details';
-
-  const sub = document.createElement('p');
-  sub.className = 'appt-modal-sub';
-  sub.textContent = 'Barangay 386 Health Center Dispensary';
-
-  titleGroup.appendChild(title);
-  titleGroup.appendChild(sub);
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'modal-close-btn';
-  closeBtn.setAttribute('aria-label', 'Close modal');
-  closeBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-  closeBtn.addEventListener('click', close);
-
-  header.appendChild(titleGroup);
-  header.appendChild(closeBtn);
-  modal.appendChild(header);
-
-  // Body
-  const body = document.createElement('div');
-  body.className = 'appt-modal-body';
-
-  const grid = document.createElement('div');
-  grid.className = 'appt-info-grid';
-
-  function addField(label, value, isFullWidth = false, isPill = false) {
-    const item = document.createElement('div');
-    item.className = 'appt-info-item' + (isFullWidth ? ' appt-info-item--full' : '');
-    const lbl = document.createElement('span');
-    lbl.className = 'appt-info-label';
-    lbl.textContent = label;
-    item.appendChild(lbl);
-
-    if (isPill) {
-      const pill = document.createElement('span');
-      pill.className = `status-pill ${value === 'fulfilled' ? 'fulfilled' : 'requested'}`;
-      pill.textContent = value === 'fulfilled' ? 'Fulfilled' : 'Requested';
-      item.appendChild(pill);
-    } else {
-      const val = document.createElement('span');
-      val.className = 'appt-info-val';
-      val.textContent = value || '-';
-      item.appendChild(val);
-    }
-    grid.appendChild(item);
+  header.className = 'notif-panel-header';
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'notif-panel-title-wrap';
+  const title = document.createElement('span');
+  title.className = 'notif-panel-title';
+  title.textContent = 'Notifications';
+  titleWrap.appendChild(title);
+  if (unreadCount > 0) {
+    const countPill = document.createElement('span');
+    countPill.className = 'notif-panel-pill';
+    countPill.textContent = `${unreadCount} unread`;
+    titleWrap.appendChild(countPill);
   }
+  header.appendChild(titleWrap);
 
-  addField('Patient', rx.patientName || rx.patientUsername || 'Resident', true);
-  if (Array.isArray(rx.medicines) && rx.medicines.length > 0) {
-    addField('Date Given', rx.dateGiven ? formatLongDateShared(rx.dateGiven) : '-');
-    addField('Doctor', rx.doctorName || '-');
-    if (rx.eventId && typeof EventStore !== 'undefined') {
-      const ev = EventStore.getById(rx.eventId);
-      if (ev) addField('Linked Event', `${ev.title} (${ev.date})`, true);
-    }
-
-    const medItem = document.createElement('div');
-    medItem.className = 'appt-info-item appt-info-item--full';
-    const medLbl = document.createElement('span');
-    medLbl.className = 'appt-info-label';
-    medLbl.textContent = `Prescribed Medicines (${rx.medicines.length})`;
-    medItem.appendChild(medLbl);
-
-    const medList = document.createElement('ol');
-    medList.className = 'rx-modal-med-list';
-    rx.medicines.forEach((m) => {
-      const li = document.createElement('li');
-      li.className = 'rx-modal-med-item';
-
-      const medName = document.createElement('div');
-      medName.className = 'rx-modal-med-name';
-      medName.textContent = m.name;
-
-      const medMeta = document.createElement('div');
-      medMeta.className = 'rx-modal-med-meta';
-      medMeta.textContent = `${m.dose} ${m.unit} · ${m.timesPerDay}x/day · ${m.days} day${m.days === 1 ? '' : 's'}`;
-
-      li.appendChild(medName);
-      li.appendChild(medMeta);
-
-      if (m.note) {
-        const medNote = document.createElement('div');
-        medNote.className = 'rx-modal-med-note';
-        medNote.textContent = `Note: ${m.note}`;
-        li.appendChild(medNote);
-      }
-      medList.appendChild(li);
+  if (unreadCount > 0) {
+    const markBtn = document.createElement('button');
+    markBtn.type = 'button';
+    markBtn.className = 'notif-mark-read-btn';
+    markBtn.textContent = 'Mark all read';
+    markBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      NotificationService.markAllAsRead(session.role, session.username);
+      renderNotificationsPanel();
     });
-    medItem.appendChild(medList);
-    grid.appendChild(medItem);
-  } else {
-    addField('Status', rx.status, false, true);
-    addField('Medicine', rx.medicine, true);
-    addField('Notes / Dosage', rx.notes || 'As prescribed by doctor', true);
-    if (rx.dateFulfilled) {
-      addField('Fulfilled Date', new Date(rx.dateFulfilled).toLocaleString(), true);
-    }
+    header.appendChild(markBtn);
+  }
+  panel.appendChild(header);
+
+  if (items.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'notif-empty';
+    empty.textContent = 'No notifications yet.';
+    panel.appendChild(empty);
+    return;
   }
 
-  body.appendChild(grid);
-  modal.appendChild(body);
+  const list = document.createElement('div');
+  list.className = 'notif-list';
+  items.slice(0, 20).forEach((item) => {
+    const btnItem = document.createElement('button');
+    btnItem.type = 'button';
+    btnItem.className = 'notif-item' + (item.read ? ' is-read' : ' is-unread');
 
-  // Actions (secondary on left, primary on right)
-  const actions = document.createElement('div');
-  actions.className = 'appt-modal-actions';
+    const topRow = document.createElement('div');
+    topRow.className = 'notif-item-top';
+    const itemTitle = document.createElement('span');
+    itemTitle.className = 'notif-item-title';
+    itemTitle.textContent = item.title;
+    topRow.appendChild(itemTitle);
+    if (!item.read) {
+      const unreadDot = document.createElement('span');
+      unreadDot.className = 'notif-item-dot';
+      unreadDot.setAttribute('aria-label', 'Unread');
+      topRow.appendChild(unreadDot);
+    }
 
-  const closeFootBtn = document.createElement('button');
-  closeFootBtn.type = 'button';
-  closeFootBtn.className = 'ghost-btn';
-  closeFootBtn.textContent = 'Close';
-  closeFootBtn.addEventListener('click', close);
-  actions.appendChild(closeFootBtn);
+    const desc = document.createElement('p');
+    desc.className = 'notif-item-desc';
+    desc.textContent = item.description;
 
-  if ((role === 'staff' || role === 'admin') && rx.status === 'requested') {
-    const fulfillBtn = document.createElement('button');
-    fulfillBtn.type = 'button';
-    fulfillBtn.className = 'primary-btn';
-    fulfillBtn.style.background = '#065F28';
-    fulfillBtn.textContent = 'Fulfill Prescription';
-    fulfillBtn.addEventListener('click', async () => {
-      const ok = await confirmDialog({
-        title: 'Fulfill Prescription?',
-        message: `Confirm that ${rx.medicine || 'this medicine'} has been dispensed to ${rx.patientName || 'the patient'}.`,
-        confirmLabel: 'Yes, Fulfill'
-      });
-      if (!ok) return;
-      if (typeof PatientStore !== 'undefined' && PatientStore.fulfillPrescription) {
-        PatientStore.fulfillPrescription(rx.patientId, rx.id);
-        if (typeof showToast === 'function') showToast('Prescription fulfilled.');
-        if (typeof onUpdate === 'function') onUpdate();
-        close();
+    const meta = document.createElement('span');
+    meta.className = 'notif-item-meta';
+    meta.textContent = `${item.date} · ${item.time}`;
+
+    btnItem.append(topRow, desc, meta);
+    btnItem.addEventListener('click', () => {
+      NotificationService.markAsRead(item.id);
+      closeAllDropdowns();
+      renderNotificationsPanel();
+      if (item.relatedView) {
+        switchView(item.relatedView);
+      }
+      if (item.relatedRequestId && typeof RequestService !== 'undefined' && typeof openRequestReviewModal === 'function') {
+        const req = RequestService.getById(item.relatedRequestId);
+        if (req) {
+          openRequestReviewModal(req, () => {
+            document.dispatchEvent(new CustomEvent('kalinga:data-changed', { detail: { store: 'requests' } }));
+          });
+        }
       }
     });
-    actions.appendChild(fulfillBtn);
-  }
-
-  const printBtn = document.createElement('button');
-  printBtn.type = 'button';
-  printBtn.className = 'primary-btn';
-  printBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg><span>Print Slip</span>';
-  printBtn.addEventListener('click', () => {
-    printPrescriptionSlip(rx);
+    list.appendChild(btnItem);
   });
-  actions.appendChild(printBtn);
-
-  modal.appendChild(actions);
-  overlay.appendChild(modal);
-  document.body.appendChild(overlay);
-  closeBtn.focus();
-
-  function close() {
-    document.removeEventListener('keydown', onKey);
-    overlay.remove();
-    if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
-      previouslyFocused.focus();
-    }
-  }
-  function onKey(e) {
-    if (e.key === 'Escape') close();
-  }
-  document.addEventListener('keydown', onKey);
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
+  panel.appendChild(list);
 }
 
 function printPrescriptionSlip(rx) {
@@ -1141,14 +692,27 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Notification dropdown
   const notifBtn = document.getElementById('notif-btn');
   const notifPanel = document.getElementById('notif-dropdown');
   if (notifBtn && notifPanel) {
     notifBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      renderNotificationsPanel();
       toggleDropdown(notifPanel, notifBtn);
     });
+  }
+  renderNotificationsPanel();
+  document.addEventListener('kalinga:data-changed', renderNotificationsPanel);
+
+  // Prototype mode notice placed quietly at the bottom of the workspace
+  const mainEl = document.querySelector('.main');
+  if (mainEl && !document.getElementById('proto-mode-banner')) {
+    const protoBar = document.createElement('footer');
+    protoBar.id = 'proto-mode-banner';
+    protoBar.className = 'proto-mode-footer';
+    protoBar.setAttribute('role', 'note');
+    protoBar.innerHTML = '<span class="proto-mode-pill">Prototype Mode</span><span class="proto-mode-text">Temporary browser storage active (no database connected). Data stays on this browser only.</span>';
+    mainEl.appendChild(protoBar);
   }
 
   document.addEventListener('click', closeAllDropdowns);
@@ -1165,11 +729,40 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Logout
+  // Logout (records activity entry before clearing session)
   document.querySelectorAll('[data-action="logout"]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (session && typeof ActivityLogService !== 'undefined') {
+        ActivityLogService.record({
+          actor: session,
+          activity: 'Logged Out',
+          activityType: 'auth',
+          module: 'Authentication',
+          description: `${session.name || session.username} signed out of the ${ROLE_LABELS[session.role] || 'User'} workspace.`,
+          relatedRecordId: session.patientId || session.username,
+          relatedRecordLabel: `@${session.username}`
+        });
+      }
       clearSession();
       window.location.href = '/index.html';
+    });
+  });
+
+  // Reset Demo Data button (if present in Profile Settings)
+  document.querySelectorAll('[data-action="reset-demo"]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Reset Prototype Data?',
+        message: 'This clears all temporary browser records, requests, activity logs, notifications, and uploaded prescription previews back to initial demo defaults.',
+        confirmLabel: 'Yes, Reset Demo',
+        danger: true
+      });
+      if (!ok) return;
+      if (typeof resetPrototypeData === 'function') {
+        resetPrototypeData();
+        showToast('Temporary prototype data reset.');
+        window.location.reload();
+      }
     });
   });
 

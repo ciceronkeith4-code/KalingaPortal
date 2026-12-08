@@ -45,24 +45,45 @@
       },
       {
         view: 'dashboard',
-        selector: '#view-dashboard .dashboard-activity-section',
-        title: 'Recent Activity',
-        text: 'Track recent portal activity and updates from your admin dashboard.',
+        selector: '#view-dashboard .dashboard-split-grid',
+        title: 'Pending Requests & Recent Activity',
+        text: 'Track pending approval requests and recent portal activity directly from your admin dashboard.',
         placement: 'top'
       },
       {
         view: 'patients',
         selector: '#add-patient-btn',
         title: 'Register a Patient',
-        text: 'Click Add Patient to register a resident with their full name, age, address, username, and temporary password.',
+        text: 'Click Add Patient to register a resident with their full name, address, username, and temporary password.',
         placement: 'bottom'
       },
       {
         view: 'patients',
         selector: '#patients-view-tabs',
-        title: 'Active & Archived Tabs',
-        text: 'Switch between active and archived resident accounts. Records are never deleted so medical history stays traceable.',
+        title: 'Patient Directory Filters',
+        text: 'Switch between All, Active, Deactivated, and Pending Requests resident views.',
         placement: 'bottom'
+      },
+      {
+        view: 'staff',
+        selector: '#view-staff .table-container',
+        title: 'Staff Management Tab',
+        text: 'View staff profiles, recent activity, and activate or deactivate staff access with confirmation.',
+        placement: 'top'
+      },
+      {
+        view: 'requests',
+        selector: '#view-requests .section-card',
+        title: 'Centralized Request Management',
+        text: 'Review Event Deletion, Patient Status, Staff Status, and Staff Edit requests from one queue.',
+        placement: 'top'
+      },
+      {
+        view: 'activity-logs',
+        selector: '#view-activity-logs .section-card',
+        title: 'Activity Audit Logs',
+        text: 'Filter read-only Admin and Staff activity entries by user, module, activity type, and date range.',
+        placement: 'top'
       },
       {
         view: 'patients',
@@ -141,9 +162,9 @@
       },
       {
         view: 'dashboard',
-        selector: '#view-dashboard .dashboard-activity-section',
-        title: 'Recent Activity',
-        text: 'View recent clinic activity updates directly on the home screen.',
+        selector: '#view-dashboard .dashboard-split-grid',
+        title: 'Activity & Request Status',
+        text: 'Monitor your recent activity and submitted approval requests directly on the home screen.',
         placement: 'top'
       },
       {
