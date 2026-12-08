@@ -107,7 +107,8 @@ const PatientStore = {
     }
     if (
       RESERVED_USERNAMES.some((r) => r.toLowerCase() === lowerUsername) ||
-      patients.some((p) => (p.username || '').toLowerCase() === lowerUsername)
+      patients.some((p) => (p.username || '').toLowerCase() === lowerUsername) ||
+      inMemoryStaff.some((s) => s.username.toLowerCase() === lowerUsername)
     ) {
       return { ok: false, error: 'That username is already taken.' };
     }
@@ -138,7 +139,8 @@ const PatientStore = {
     if (cleanUsername && lowerUsername !== (patient.username || '').toLowerCase()) {
       if (
         RESERVED_USERNAMES.some((r) => r.toLowerCase() === lowerUsername) ||
-        patients.some((p) => (p.username || '').toLowerCase() === lowerUsername && p.id !== id)
+        patients.some((p) => (p.username || '').toLowerCase() === lowerUsername && p.id !== id) ||
+        inMemoryStaff.some((s) => s.username.toLowerCase() === lowerUsername)
       ) {
         return { ok: false, error: 'That username is already taken.' };
       }
@@ -440,9 +442,10 @@ let inMemoryStaff = [];
 
 // Is this username already used by any account (fixed, resident or staff)?
 function isUsernameTaken(username) {
-  return RESERVED_USERNAMES.includes(username)
-    || loadPatients().some((p) => p.username === username)
-    || inMemoryStaff.some((s) => s.username === username);
+  const lower = (username || '').toLowerCase();
+  return RESERVED_USERNAMES.some((r) => r.toLowerCase() === lower)
+    || loadPatients().some((p) => (p.username || '').toLowerCase() === lower)
+    || inMemoryStaff.some((s) => s.username.toLowerCase() === lower);
 }
 
 const StaffStore = {
