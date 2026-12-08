@@ -432,3 +432,57 @@ const ValidationHelpers = {
   }
 };
 window.ValidationHelpers = ValidationHelpers;
+
+
+// ===== Staff accounts created by admin =====
+// In memory for now, like patients; saved for real once the database is added.
+let inMemoryStaff = [];
+
+// Is this username already used by any account (fixed, resident or staff)?
+function isUsernameTaken(username) {
+  return RESERVED_USERNAMES.includes(username)
+    || loadPatients().some((p) => p.username === username)
+    || inMemoryStaff.some((s) => s.username === username);
+}
+
+const StaffStore = {
+  getAll() {
+    return clone(inMemoryStaff);
+  },
+
+  getByUsername(username) {
+    return clone(inMemoryStaff.find((s) => s.username === username) || null);
+  },
+
+  // Admin only: create a new staff account
+  create({ name, username, password, position }) {
+    const cleanUsername = (username || '').trim();
+    if (!name || !cleanUsername || !password) {
+      return { ok: false, error: 'Name, username, and password are required.' };
+    }
+    if (isUsernameTaken(cleanUsername)) {
+      return { ok: false, error: 'That username is already taken.' };
+    }
+    const staff = {
+      id: genId('s'),
+      name,
+      username: cleanUsername,
+      password,
+      position: position || '',
+      active: true,
+      createdAt: new Date().toISOString()
+    };
+    inMemoryStaff.push(staff);
+    return { ok: true, staff: clone(staff) };
+  },
+
+  // Admin only: deactivate (false) or activate (true) a staff account
+  setActive(id, active) {
+    const staff = inMemoryStaff.find((s) => s.id === id);
+    if (!staff) return { ok: false, error: 'Staff account not found.' };
+    staff.active = active;
+    return { ok: true };
+  }
+};
+
+window.StaffStore = StaffStore;
