@@ -498,7 +498,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const curSearch = document.getElementById('patients-table-search')?.value.trim() || '';
         renderPatientsTable(curSearch);
         renderDashboardStats();
-        showToast(id ? 'Patient updated.' : 'Patient account created.');
+                if (id) {
+          // Edited: go back to the Patients list, like staff
+          document.querySelector('.nav-item[data-view="patients"]')?.click();
+          showToast('Patient updated.');
+        } else {
+          showToast('Patient account created.');
+        }
       } finally {
         isSavingPatient = false;
       }
