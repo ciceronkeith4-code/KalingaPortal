@@ -1427,6 +1427,8 @@ document.addEventListener('DOMContentLoaded', () => {
             // Event is required: typed text, or a posted event picked from the suggestions
       const eventName = document.getElementById('rx-event').value.trim();
       if (!eventName) return showRxError('Please enter the event the resident attended.', document.getElementById('rx-event'));
+      // Photo of the doctor's signed prescription is required
+      if (!pendingRxPhoto) return showRxError('Please upload a photo of the signed prescription from the doctor.', document.getElementById('rx-dropzone'));
       const matchedEvent = EventService.getAll().find((ev) => ev.title.toLowerCase() === eventName.toLowerCase());
       const result = PrescriptionService.create(patientId, {
         dateGiven,
