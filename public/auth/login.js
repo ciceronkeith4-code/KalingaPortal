@@ -13,10 +13,10 @@ const ROLE_DISPLAY = {
     chip: 'Health Staff',
     workspace: 'Health Staff Workspace',
     noticeTitle: 'Staff confidentiality obligation',
-    noticeBody: 'As authorized Barangay 386 Health Center personnel, you handle sensitive health details including allergies and prescriptions. Access only the records needed for active patient care and sign out when stepping away.'
+    noticeBody: 'As authorized Barangay 386 Health Center personnel, you handle sensitive health details including allergies and prescriptions. Access only the records needed to care for residents and sign out when stepping away.'
   },
   resident: {
-    chip: 'Patient / Resident',
+    chip: 'Resident',
     workspace: 'Resident Portal',
     noticeTitle: 'Account safety',
     noticeBody: 'Your personal profile, allergy alerts, and prescription records are visible only to you and authorized Barangay 386 Health Center personnel. Keep your password private and sign out after using shared devices.'

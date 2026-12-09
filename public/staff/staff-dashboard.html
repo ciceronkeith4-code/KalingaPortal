@@ -119,14 +119,14 @@
         </button>
       </li>
       <li>
-        <button type="button" class="nav-item" data-view="patients" data-tooltip="Patients" title="Patients">
+        <button type="button" class="nav-item" data-view="patients" data-tooltip="Residents" title="Residents">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
             <circle cx="9" cy="7" r="4"></circle>
             <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
           </svg>
-          <span class="nav-label">Patients</span>
+          <span class="nav-label">Residents</span>
         </button>
       </li>
       <li>
@@ -230,7 +230,7 @@
     <!-- INACTIVE STAFF ACCOUNT LOCK BANNER -->
     <div id="staff-inactive-banner" class="staff-inactive-banner" hidden role="alert">
       <div class="staff-inactive-banner-text">
-        <strong>Account Inactive:</strong> Your staff account has been deactivated by the Administrator. Access to protected patient, prescription, and event management sections is restricted. Existing records and history remain preserved.
+        <strong>Account Inactive:</strong> Your staff account has been deactivated by the Administrator. Access to protected resident, prescription, and event management sections is restricted. Existing records and history remain preserved.
       </div>
       <button type="button" class="primary-btn kp-btn-sm" id="staff-banner-request-activate">Request Activation</button>
     </div>
@@ -239,12 +239,12 @@
     <section class="view" id="view-dashboard">
       <div class="view-header">
         <h1>Staff Dashboard</h1>
-        <p>Overview of patient prescriptions, schedules, requests, and your activity</p>
+        <p>Overview of resident prescriptions, schedules, requests, and your activity</p>
       </div>
       <div class="stat-grid">
         <div class="stat-card stat-card--navy">
           <div class="stat-card-top">
-            <span class="stat-label">Active Patients</span>
+            <span class="stat-label">Active Residents</span>
             <div class="stat-card-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
@@ -276,7 +276,7 @@
 
         <div class="stat-card stat-card--amber">
           <div class="stat-card-top">
-            <span class="stat-label">Deactivated Patients</span>
+            <span class="stat-label">Deactivated Residents</span>
             <div class="stat-card-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <polyline points="21 8 21 21 3 21 3 8"></polyline>
@@ -333,7 +333,7 @@
       <div class="section-card">
         <div class="section-head">
           <div class="section-head-text">
-            <h2>Patients</h2>
+            <h2>Residents</h2>
             <p class="section-sub">View resident profiles, submit edit requests, and request account activation or deactivation.</p>
           </div>
         </div>
@@ -353,13 +353,13 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="patients-table-search" class="table-search-input" placeholder="Search patients..." aria-label="Search patients">
+            <input type="text" id="patients-table-search" class="table-search-input" placeholder="Search residents..." aria-label="Search residents">
             <button type="button" class="table-search-clear-btn" id="patients-table-search-clear" hidden title="Clear search">✕</button>
           </div>
           <span class="table-records-badge" id="patients-records-count"></span>
         </div>
 
-        <div class="table-container" tabindex="0" role="region" aria-label="Patients directory">
+        <div class="table-container" tabindex="0" role="region" aria-label="Residents directory">
           <table class="data-table kp-table data-table--staff-patients">
             <colgroup>
               <col style="width: 27%;">
@@ -370,7 +370,7 @@
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" class="col-identity-head col-align-left">Patient Info</th>
+                <th scope="col" class="col-identity-head col-align-left">Resident Info</th>
                 <th scope="col" class="col-align-left">Last Login</th>
                 <th scope="col" class="col-align-center">Status</th>
                 <th scope="col" class="col-align-center">Request Status</th>
@@ -381,7 +381,7 @@
           </table>
         </div>
         <div class="empty-state" id="patients-empty" hidden>
-          <span class="empty-state-msg">No patients yet.</span>
+          <span class="empty-state-msg">No residents yet.</span>
         </div>
       </div>
     </section>
@@ -390,10 +390,10 @@
     <section class="view" id="view-accounts" hidden data-protected-staff="true">
       <div class="section-card">
         <h2>Accounts</h2>
-        <p class="section-sub">Create resident accounts. To edit existing resident records, open the Patients view and submit an Edit Request.</p>
+        <p class="section-sub">Create resident accounts. To edit existing resident records, open the Residents view and submit an Edit Request.</p>
         <form id="patient-form" class="record-form">
           <input type="hidden" id="patient-form-id">
-          <h3 id="patient-form-title">Add Patient</h3>
+          <h3 id="patient-form-title">Add Resident</h3>
           <p class="patient-new-note">Fields marked <span class="req">*</span> are required.</p>
 
           <fieldset class="patient-new-section">
@@ -441,7 +441,7 @@
 
           <p id="patient-form-error" class="error-message" role="alert" hidden></p>
           <div class="form-actions">
-            <button type="submit" class="primary-btn"><span>Save Patient</span></button>
+            <button type="submit" class="primary-btn"><span>Save Resident</span></button>
             <button type="button" class="ghost-btn" id="patient-form-cancel"><span>Reset Form</span></button>
           </div>
         </form>
@@ -452,20 +452,20 @@
     <section class="view" id="view-prescriptions" hidden data-protected-staff="true">
       <div class="section-card">
         <h2>Prescriptions</h2>
-        <p class="section-sub">Issue prescriptions for active patients and optionally attach a prescription image preview.</p>
+        <p class="section-sub">Issue prescriptions for active residents and optionally attach a prescription image preview.</p>
 
         <form id="prescription-form" class="record-form">
           <div class="form-grid">
             <div class="form-field form-field--patient-search">
-              <label for="rx-patient-search">Patient <span class="req">*</span></label>
+              <label for="rx-patient-search">Resident <span class="req">*</span></label>
               <div class="patient-search-wrapper">
                 <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"></circle>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" id="rx-patient-search" class="patient-search-input" placeholder="Search patient by name or @username..." autocomplete="off" required>
+                <input type="text" id="rx-patient-search" class="patient-search-input" placeholder="Search resident by name or @username..." autocomplete="off" required>
                 <input type="hidden" id="rx-patient" name="patientId" required>
-                <button type="button" class="input-clear-btn" id="rx-patient-search-clear" hidden title="Clear patient">✕</button>
+                <button type="button" class="input-clear-btn" id="rx-patient-search-clear" hidden title="Clear resident">✕</button>
                 <div class="patient-autocomplete-list" id="rx-patient-autocomplete" hidden></div>
               </div>
             </div>
@@ -522,7 +522,7 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="rx-table-search" class="table-search-input" placeholder="Search by patient, doctor, medicine, or date..." aria-label="Search prescriptions">
+            <input type="text" id="rx-table-search" class="table-search-input" placeholder="Search by resident, doctor, medicine, or date..." aria-label="Search prescriptions">
             <button type="button" class="table-search-clear-btn" id="rx-table-search-clear" hidden title="Clear search">✕</button>
           </div>
           <span class="table-records-badge" id="rx-records-count"></span>
@@ -540,7 +540,7 @@
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" class="col-align-left">Patient</th>
+                <th scope="col" class="col-align-left">Resident</th>
                 <th scope="col" class="col-align-center">Date Given</th>
                 <th scope="col" class="col-align-left">Doctor</th>
                 <th scope="col" class="col-align-left">Medicines</th>
@@ -613,7 +613,7 @@
         <div class="section-head">
           <div class="section-head-text">
             <h2>Account Status &amp; My Requests</h2>
-            <p class="section-sub">Manage your staff account status request and track all event deletion, patient status, and edit requests.</p>
+            <p class="section-sub">Manage your staff account status request and track all event deletion, resident status, and edit requests.</p>
           </div>
           <div class="section-toolbar">
             <button type="button" class="primary-btn" id="staff-open-account-status-req">Account Status Request</button>
@@ -647,7 +647,7 @@
           <select id="staff-req-category" class="filter-select" aria-label="Filter my requests by category">
             <option value="all">All Categories</option>
             <option value="event_deletion">Event Deletion</option>
-            <option value="patient_status">Patient Account</option>
+            <option value="patient_status">Resident Account</option>
             <option value="staff_status">Staff Account</option>
             <option value="edit_request">Edit Requests</option>
           </select>
@@ -769,7 +769,7 @@
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Edit Requests:</strong> Click Request Edit on a patient or event to propose changes side-by-side with original values.</div>
+              <div><strong>Edit Requests:</strong> Click Request Edit on a resident or event to propose changes side-by-side with original values.</div>
             </li>
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>

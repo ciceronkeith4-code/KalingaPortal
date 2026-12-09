@@ -117,14 +117,14 @@
         </button>
       </li>
       <li>
-        <button type="button" class="nav-item" data-view="patients" data-tooltip="Patients" title="Patients">
+        <button type="button" class="nav-item" data-view="patients" data-tooltip="Residents" title="Residents">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
             <circle cx="9" cy="7" r="4"></circle>
             <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
           </svg>
-          <span class="nav-label">Patients</span>
+          <span class="nav-label">Residents</span>
         </button>
       </li>
       <li>
@@ -231,12 +231,12 @@
     <section class="view" id="view-dashboard">
       <div class="view-header">
         <h1>Admin Dashboard</h1>
-        <p>System-wide overview of patients, health staff, pending approvals, and activity</p>
+        <p>System-wide overview of residents, health staff, pending approvals, and activity</p>
       </div>
       <div class="stat-grid">
         <div class="stat-card stat-card--navy">
           <div class="stat-card-top">
-            <span class="stat-label">Total Patients</span>
+            <span class="stat-label">Total Residents</span>
             <div class="stat-card-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
@@ -253,7 +253,7 @@
 
         <div class="stat-card stat-card--amber">
           <div class="stat-card-top">
-            <span class="stat-label">Deactivated Patients</span>
+            <span class="stat-label">Deactivated Residents</span>
             <div class="stat-card-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <polyline points="21 8 21 21 3 21 3 8"></polyline>
@@ -339,17 +339,17 @@
     <section class="view" id="view-patients" hidden>
       <div class="section-card">
         <div class="directory-top-tabs" role="navigation" aria-label="Directory sections">
-          <button type="button" class="dir-tab-btn active" data-dir-target="patients">Patients <span class="view-tab-count" id="dir-count-patients">0</span></button>
+          <button type="button" class="dir-tab-btn active" data-dir-target="patients">Residents <span class="view-tab-count" id="dir-count-patients">0</span></button>
           <button type="button" class="dir-tab-btn" data-dir-target="staff">Staff <span class="view-tab-count" id="dir-count-staff">0</span></button>
         </div>
 
         <div class="section-head">
           <div class="section-head-text">
-            <h2>Patients</h2>
+            <h2>Residents</h2>
             <p class="section-sub">View resident profiles, inspect account &amp; approval status, and manage status requests.</p>
           </div>
           <div class="section-toolbar">
-            <button type="button" class="primary-btn" id="add-patient-btn">+ Add Patient</button>
+            <button type="button" class="primary-btn" id="add-patient-btn">+ Add Resident</button>
           </div>
         </div>
 
@@ -366,13 +366,13 @@
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="patients-table-search" class="table-search-input" placeholder="Search by name, ID, @username, contact, or address..." aria-label="Search patients">
+            <input type="text" id="patients-table-search" class="table-search-input" placeholder="Search by name, ID, @username, contact, or address..." aria-label="Search residents">
             <button type="button" class="table-search-clear-btn" id="patients-table-search-clear" hidden title="Clear search">✕</button>
           </div>
           <span class="table-records-badge" id="patients-records-count"></span>
         </div>
 
-        <div class="table-container" tabindex="0" role="region" aria-label="Patients directory">
+        <div class="table-container" tabindex="0" role="region" aria-label="Residents directory">
           <table class="data-table kp-table data-table--admin-patients">
             <colgroup>
               <col style="width: 25%;">
@@ -383,7 +383,7 @@
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" class="col-identity-head col-align-left">Patient Info</th>
+                <th scope="col" class="col-identity-head col-align-left">Resident Info</th>
                 <th scope="col" class="col-align-left">Contact Info</th>
                 <th scope="col" class="col-align-center">Account Status</th>
                 <th scope="col" class="col-align-center">Request Status</th>
@@ -400,7 +400,7 @@
               <circle cx="9" cy="7" r="4"></circle>
             </svg>
           </div>
-          <span class="empty-state-msg">No patients yet.</span>
+          <span class="empty-state-msg">No residents yet.</span>
         </div>
       </div>
     </section>
@@ -409,7 +409,7 @@
     <section class="view" id="view-staff" hidden>
       <div class="section-card">
         <div class="directory-top-tabs" role="navigation" aria-label="Directory sections">
-          <button type="button" class="dir-tab-btn" data-dir-target="patients">Patients <span class="view-tab-count" id="dir-count-patients-2">0</span></button>
+          <button type="button" class="dir-tab-btn" data-dir-target="patients">Residents <span class="view-tab-count" id="dir-count-patients-2">0</span></button>
           <button type="button" class="dir-tab-btn active" data-dir-target="staff">Staff <span class="view-tab-count" id="dir-count-staff-2">0</span></button>
         </div>
 
@@ -478,7 +478,7 @@
           <div class="account-type-options">
             <button type="button" class="account-type-option" id="choose-resident">
               <span class="account-type-title">Resident</span>
-              <span class="account-type-desc">A patient of the health center. Includes personal, medical and emergency contact details.</span>
+              <span class="account-type-desc">A resident of the barangay. Includes personal, medical and emergency contact details.</span>
             </button>
             <button type="button" class="account-type-option" id="choose-staff">
               <span class="account-type-title">Staff</span>
@@ -489,7 +489,7 @@
 
         <form id="patient-form" class="record-form" hidden>
           <input type="hidden" id="patient-form-id">
-          <h3 id="patient-form-title">Add Patient</h3>
+          <h3 id="patient-form-title">Add Resident</h3>
           <p class="patient-new-note">Fields marked <span class="req">*</span> are required. The rest can be filled in later.</p>
 
           <fieldset class="patient-new-section">
@@ -537,7 +537,7 @@
 
           <p id="patient-form-error" class="error-message" role="alert" hidden></p>
           <div class="form-actions">
-            <button type="submit" class="primary-btn"><span>Save Patient</span></button>
+            <button type="submit" class="primary-btn"><span>Save Resident</span></button>
             <button type="button" class="ghost-btn" id="patient-form-cancel"><span>Cancel</span></button>
           </div>
         </form>
@@ -599,7 +599,7 @@
             <select id="requests-category-filter" class="filter-select" aria-label="Filter by request category">
               <option value="all">All Categories</option>
               <option value="event_deletion">Event Deletion</option>
-              <option value="patient_status">Patient Account</option>
+              <option value="patient_status">Resident Account</option>
               <option value="staff_status">Staff Account</option>
               <option value="edit_request">Edit Requests</option>
             </select>
@@ -713,7 +713,7 @@
           <select id="admin-logs-module" class="filter-select" aria-label="Filter by module">
             <option value="all">All Modules</option>
             <option value="Authentication">Authentication</option>
-            <option value="Patients">Patients</option>
+            <option value="Residents">Residents</option>
             <option value="Staff">Staff</option>
             <option value="Events">Events</option>
             <option value="Prescriptions">Prescriptions</option>
@@ -780,9 +780,9 @@
         <div class="guide-section-minimal">
           <div class="guide-section-header">
             <span class="guide-section-index">01</span>
-            <h3 class="guide-section-title">Patients &amp; Staff Directory</h3>
+            <h3 class="guide-section-title">Residents &amp; Staff Directory</h3>
           </div>
-          <p class="guide-lead">Use the Patients and Staff tabs side-by-side to inspect full profiles and manage access.</p>
+          <p class="guide-lead">Use the Residents and Staff tabs side-by-side to inspect full profiles and manage access.</p>
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
@@ -790,7 +790,7 @@
             </li>
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>
-              <div><strong>Patient Status Approval:</strong> Patient activation and deactivation requests follow the Request Management approval workflow.</div>
+              <div><strong>Resident Status Approval:</strong> Resident activation and deactivation requests follow the Request Management approval workflow.</div>
             </li>
           </ul>
         </div>
@@ -800,7 +800,7 @@
             <span class="guide-section-index">02</span>
             <h3 class="guide-section-title">Centralized Request Management</h3>
           </div>
-          <p class="guide-lead">Review Event Deletion, Patient Status, Staff Status, and Staff Edit requests from one queue.</p>
+          <p class="guide-lead">Review Event Deletion, Resident Status, Staff Status, and Staff Edit requests from one queue.</p>
           <ul class="guide-flow-list">
             <li class="guide-flow-item">
               <span class="guide-flow-bullet"></span>

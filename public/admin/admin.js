@@ -195,8 +195,8 @@ function renderPatientsTable(searchQuery = '') {
 
   if (countBadge) {
     countBadge.textContent = searchQuery
-      ? `${patients.length} of ${totalCount} patients`
-      : `${totalCount} patient${totalCount === 1 ? '' : 's'}`;
+      ? `${patients.length} of ${totalCount} residents`
+      : `${totalCount} resident${totalCount === 1 ? '' : 's'}`;
   }
 
   tbody.innerHTML = '';
@@ -208,8 +208,8 @@ function renderPatientsTable(searchQuery = '') {
       const msgNode = emptyEl.querySelector('.empty-state-msg');
       if (msgNode) {
         msgNode.textContent = searchQuery
-          ? `No patients found matching "${searchQuery}".`
-          : 'No patient records in this filter.';
+          ? `No residents found matching "${searchQuery}".`
+          : 'No resident records in this filter.';
       }
     }
     return;
@@ -243,7 +243,7 @@ function renderPatientsTable(searchQuery = '') {
     // Col 1: Patient Info
     const infoTd = document.createElement('td');
     infoTd.className = 'col-align-left';
-    infoTd.dataset.label = 'Patient Info';
+    infoTd.dataset.label = 'Resident Info';
     const cell = document.createElement('div');
     cell.className = 'patient-cell';
     const avatar = document.createElement('span');
@@ -327,7 +327,7 @@ function renderPatientsTable(searchQuery = '') {
     toggleBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const ok = await confirmDialog({
-        title: willDeactivate ? 'Deactivate Patient Account?' : 'Activate Patient Account?',
+        title: willDeactivate ? 'Deactivate Resident Account?' : 'Activate Resident Account?',
         message: willDeactivate
           ? `${patient.name || patient.username} will be marked Inactive and unable to log in. All records and history are preserved.`
           : `${patient.name || patient.username} will be marked Active and able to log in again.`,
@@ -336,7 +336,7 @@ function renderPatientsTable(searchQuery = '') {
       });
       if (!ok) return;
       PatientService.setArchivedByAdmin(patient.id, willDeactivate);
-      showToast(willDeactivate ? 'Patient account deactivated.' : 'Patient account activated.');
+      showToast(willDeactivate ? 'Resident account deactivated.' : 'Resident account activated.');
       refreshAllAdminViews();
     });
 
@@ -1111,7 +1111,7 @@ function openPatientForm(patient) {
   const ec = d.emergencyContact || {};
 
   if (patient) {
-    document.getElementById('patient-form-title').textContent = 'Edit Patient';
+    document.getElementById('patient-form-title').textContent = 'Edit Resident';
     set('patient-form-id', patient.id);
     set('patient-name', patient.name);
     set('patient-username', patient.username);
@@ -1134,7 +1134,7 @@ function openPatientForm(patient) {
     passwordField.required = false;
     passwordField.placeholder = 'Leave blank to keep current password';
   } else {
-    document.getElementById('patient-form-title').textContent = 'Add Patient';
+    document.getElementById('patient-form-title').textContent = 'Add Resident';
     set('patient-form-id', '');
     passwordField.required = true;
     passwordField.placeholder = '';
@@ -1457,7 +1457,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!birthdate || !ValidationHelpers.isValidBirthdate(birthdate)) {
         return showFormError('Please enter a valid birthdate (not in the future).', 'patient-birthdate');
       }
-      if (!sex) return showFormError('Please select the patient’s sex.', 'patient-sex');
+      if (!sex) return showFormError('Please select the resident’s sex.', 'patient-sex');
       if (!address) return showFormError('Home address is required.', 'patient-address');
       if (contactNumber && !ValidationHelpers.isValidPhone(contactNumber)) {
         return showFormError('Please enter a valid contact number (7–15 digits).', 'patient-contact');
@@ -1517,9 +1517,9 @@ document.addEventListener('DOMContentLoaded', () => {
         refreshAllAdminViews();
         if (id) {
           switchView('patients');
-          showToast('Patient updated.');
+          showToast('Resident updated.');
         } else {
-          showToast('Patient account created.');
+          showToast('Resident account created.');
         }
       } finally {
         isSavingPatient = false;
