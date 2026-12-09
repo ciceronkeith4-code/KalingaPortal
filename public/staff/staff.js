@@ -247,8 +247,8 @@ function renderPatientsTable(searchQuery = '') {
 
   if (countBadge) {
     countBadge.textContent = searchQuery
-      ? `${patients.length} of ${totalCount} ${tabLabel} patients`
-      : `${totalCount} ${tabLabel} patient${totalCount === 1 ? '' : 's'}`;
+      ? `${patients.length} of ${totalCount} ${tabLabel} residents`
+      : `${totalCount} ${tabLabel} resident${totalCount === 1 ? '' : 's'}`;
   }
 
   tbody.innerHTML = '';
@@ -260,8 +260,8 @@ function renderPatientsTable(searchQuery = '') {
       const msgNode = emptyEl.querySelector('.empty-state-msg');
       if (msgNode) {
         msgNode.textContent = searchQuery
-          ? `No patients found matching "${searchQuery}".`
-          : `No ${tabLabel} patients.`;
+          ? `No residents found matching "${searchQuery}".`
+          : `No ${tabLabel} residents.`;
       }
     }
     return;
@@ -294,7 +294,7 @@ function renderPatientsTable(searchQuery = '') {
     // Name
     const nameTd = document.createElement('td');
     nameTd.className = 'col-align-left';
-    nameTd.dataset.label = 'Patient Info';
+    nameTd.dataset.label = 'Resident Info';
     const cell = document.createElement('div');
     cell.className = 'patient-cell';
     const avatar = document.createElement('span');
@@ -397,7 +397,7 @@ function openAddPatientForm() {
     errorEl.hidden = true;
     errorEl.textContent = '';
   }
-  document.getElementById('patient-form-title').textContent = 'Add Patient';
+  document.getElementById('patient-form-title').textContent = 'Add Resident';
   document.getElementById('patient-form-id').value = '';
   document.getElementById('patient-password').required = true;
   document.getElementById('patient-birthdate').max = ValidationHelpers.getLocalTodayISO();
@@ -546,7 +546,7 @@ function setupPatientSearchAutocomplete(searchInputId, hiddenInputId, clearBtnId
     if (filtered.length === 0) {
       const emptyDiv = document.createElement('div');
       emptyDiv.className = 'patient-autocomplete-empty';
-      emptyDiv.textContent = query ? 'No matching patients found' : 'No active patients';
+      emptyDiv.textContent = query ? 'No matching residents found' : 'No active residents';
       listContainer.appendChild(emptyDiv);
       listContainer.hidden = false;
       return;
@@ -706,7 +706,7 @@ function renderPrescriptionsTable(searchQuery = '') {
       tr.appendChild(td);
     };
 
-    addCell('Patient', rx.patientName, 'col-align-left table-cell-primary cell-truncate');
+    addCell('Resident', rx.patientName, 'col-align-left table-cell-primary cell-truncate');
     addCell('Date Given', rx.dateGiven, 'col-align-center cell-nowrap');
     addCell('Doctor', rx.doctorName, 'col-align-left cell-truncate');
     addCell('Medicines', rx.medicines.map((m) => m.name).join(', '), 'col-align-left cell-clamp-2');
@@ -1184,7 +1184,7 @@ document.addEventListener('DOMContentLoaded', () => {
     addPatientForm.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!isCurrentStaffActive()) {
-        showToast('Inactive accounts cannot add patient records.');
+        showToast('Inactive accounts cannot add resident records.');
         return;
       }
       if (isSavingPatient) return;
@@ -1220,7 +1220,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!birthdate || !ValidationHelpers.isValidBirthdate(birthdate)) {
         return showFormError('Please enter a valid birthdate (not in the future).', 'patient-birthdate');
       }
-      if (!sex) return showFormError('Please select the patient’s sex.', 'patient-sex');
+      if (!sex) return showFormError('Please select the resident’s sex.', 'patient-sex');
       if (!address) return showFormError('Home address is required.', 'patient-address');
       if (contactNumber && !ValidationHelpers.isValidPhone(contactNumber)) {
         return showFormError('Please enter a valid contact number (7–15 digits).', 'patient-contact');
@@ -1268,7 +1268,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         openAddPatientForm();
         refreshAllStaffViews();
-        showToast('Patient account created (listed under Inactive until first login).');
+        showToast('Resident account created (listed under Inactive until first login).');
       } finally {
         isSavingPatient = false;
       }
@@ -1388,7 +1388,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      if (!patientId) return showRxError('Please select a valid active patient from the search list.', rxSearchInput);
+      if (!patientId) return showRxError('Please select a valid active resident from the search list.', rxSearchInput);
 
       const dateGiven = rxDateInput.value;
       if (!dateGiven || dateGiven > ValidationHelpers.getLocalTodayISO()) {
