@@ -7711,3 +7711,16 @@ dialog.kp-dialog--wide   { width: min(96vw, 880px); }
     scroll-behavior: auto !important;
   }
 }
+
+
+/* ===== Resident: Download my details button ===== */
+.details-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.details-actions .rx-btn {
+  flex: none;
+  padding: 10px 20px;
+}

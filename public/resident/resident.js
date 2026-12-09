@@ -186,30 +186,102 @@ function formatRxMonth(isoDate) {
 }
 
 // Saves the prescription photo to the resident's device (after a privacy warning)
-async function downloadRxPhoto(rx) {
-  const message = 'Your prescription will be saved on this phone or computer. Anyone who uses this device can see it.';
+// Opens the full prescription slip (the same one staff print) so the resident can "Save as PDF"
+async function downloadRxSlip(rx) {
+  const message = 'Your prescription slip will open so you can save it as a PDF on this phone or computer. Anyone who uses this device can see it.';
   const ok = typeof confirmDialog === 'function'
-    ? await confirmDialog({ title: 'Save to this device?', message, confirmLabel: 'Yes, download' })
+    ? await confirmDialog({ title: 'Save to this device?', message, confirmLabel: 'Yes, continue' })
+    : window.confirm(`Save to this device?\n\n${message}`);
+  if (!ok) return;
+  const patient = getMyPatient();
+  printPrescriptionSlip({ ...rx, patientName: patient ? (patient.name || patient.username) : '' });
+}
+
+// Opens a clean copy of the resident's My Details so they can "Save as PDF"
+// (their right to get a copy of their personal data under the Data Privacy Act)
+async function downloadMyDetails() {
+  const patient = getMyPatient();
+  if (!patient) return;
+  const message = 'Your details will open so you can save them as a PDF on this phone or computer. Anyone who uses this device can see them.';
+  const ok = typeof confirmDialog === 'function'
+    ? await confirmDialog({ title: 'Save to this device?', message, confirmLabel: 'Yes, continue' })
     : window.confirm(`Save to this device?\n\n${message}`);
   if (!ok) return;
 
-  const link = document.createElement('a');
-  link.href = rx.photo;
-  let ext = 'jpg';
-  if (rx.photo.startsWith('data:image/')) {
-    const match = rx.photo.match(/^data:image\/([a-zA-Z0-9+]+);/);
-    if (match) ext = match[1] === 'jpeg' ? 'jpg' : match[1];
-  } else if (rx.photoMeta && rx.photoMeta.name && rx.photoMeta.name.includes('.')) {
-    ext = rx.photoMeta.name.split('.').pop();
-  } else {
-    ext = rx.photo.split('.').pop().split('?')[0] || 'jpg';
+  const win = window.open('', '_blank', 'width=700,height=800');
+  if (!win) {
+    showToast('Please allow pop-ups so your details can be downloaded.');
+    return;
   }
-  link.download = `prescription-${rx.dateGiven}.${ext}`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  showToast('Prescription downloaded.');
+  const d = patient.details || {};
+  const ec = d.emergencyContact || {};
+  const esc = (v) => escapeHtml(v === null || v === undefined || v === '' ? 'Not recorded' : String(v));
+  const list = (arr) => (arr && arr.length ? arr.join(', ') : 'None recorded');
+  const age = calcAge(d.birthdate);
+  const ageSex = [age !== null ? `${age} years old` : '', d.sex || ''].filter(Boolean).join(' · ');
+  const hw = (d.heightCm || d.weightKg) ? `${d.heightCm ? d.heightCm + ' cm' : '-'} / ${d.weightKg ? d.weightKg + ' kg' : '-'}` : '';
+  const row = (label, value, full) => `<div${full ? ' class="full"' : ''}><span>${label}:</span> ${value}</div>`;
+  const downloadedOn = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+
+  win.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <title>My Health Record Details - ${esc(patient.name || patient.username)}</title>
+      <style>
+        @page { margin: 15mm; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 10px 24px; color: #111827; }
+        .header { text-align: center; border-bottom: 2px solid #1B2A80; padding-bottom: 12px; margin-bottom: 10px; }
+        .header h1 { margin: 0; color: #1B2A80; font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; }
+        .header p { margin: 4px 0 0; color: #4B5563; font-size: 13px; font-weight: 600; }
+        h2 { margin: 18px 0 6px; font-size: 13px; color: #1B2A80; text-transform: uppercase; letter-spacing: 0.05em; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; font-size: 14px; }
+        .grid .full { grid-column: 1 / -1; }
+        .grid span { color: #4B5563; }
+        .footer { display: flex; justify-content: space-between; border-top: 1px solid #9CA3AF; margin-top: 24px; padding-top: 6px; font-size: 11px; color: #4B5563; }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <h1>My Health Record Details</h1>
+        <p>Barangay 386 Health Center · Quiapo, Manila · LINKod Portal</p>
+      </div>
+      <h2>Personal information</h2>
+      <div class="grid">
+        ${row('Name', esc(patient.name || patient.username))}
+        ${row('Age / Sex', esc(ageSex))}
+        ${row('Birthdate', esc(d.birthdate ? formatLongDate(d.birthdate) : ''))}
+        ${row('Civil status', esc(d.civilStatus))}
+        ${row('Home address', esc(patient.address), true)}
+        ${row('Contact number', esc(d.contactNumber))}
+        ${row('Username', esc(patient.username))}
+      </div>
+      <h2>Medical information</h2>
+      <div class="grid">
+        ${row('Blood type', esc(d.bloodType))}
+        ${row('Height / Weight', esc(hw))}
+        ${row('Allergies', esc(list(d.allergies)), true)}
+        ${row('Existing conditions', esc(list(d.conditions)), true)}
+        ${row('Maintenance medicines', esc(list(d.maintenanceMeds)), true)}
+      </div>
+      <h2>Emergency contact</h2>
+      <div class="grid">
+        ${row('Name', esc(ec.name))}
+        ${row('Relationship', esc(ec.relationship))}
+        ${row('Contact number', esc(ec.contactNumber))}
+        ${row('Address', esc(ec.sameAsResident ? "Same as resident's address" : ec.address))}
+      </div>
+      <div class="footer">
+        <span>Downloaded from LINKod on ${escapeHtml(downloadedOn)}</span>
+        <span>Confidential</span>
+      </div>
+      <script>window.onload = function () { window.print(); };<\/script>
+    </body>
+    </html>
+  `);
+  win.document.close();
 }
+
 
 // Builds one full prescription card (same design as before)
 function buildRxCard(rx, isLatest) {
@@ -239,21 +311,23 @@ function buildRxCard(rx, isLatest) {
   });
   card.appendChild(medList);
 
-  // Only show photo buttons if this prescription has a photo
+  const actions = makeEl('div', 'rx-card-actions');
+  // Photo buttons only when this prescription has a photo
   if (rx.photo) {
-    const actions = makeEl('div', 'rx-card-actions');
     const viewBtn = makeEl('button', 'rx-btn', 'View photo');
     viewBtn.type = 'button';
     viewBtn.addEventListener('click', () => openRxPhoto(rx));
     const printBtn = makeEl('button', 'rx-btn', 'Print photo');
     printBtn.type = 'button';
     printBtn.addEventListener('click', () => printRxPhoto(rx));
-    const downloadBtn = makeEl('button', 'rx-btn', 'Download');
-    downloadBtn.type = 'button';
-    downloadBtn.addEventListener('click', () => downloadRxPhoto(rx));
-    actions.append(viewBtn, printBtn, downloadBtn);
-    card.appendChild(actions);
+    actions.append(viewBtn, printBtn);
   }
+  // Download slip: the full prescription slip (portal prescription + signed photo)
+  const slipBtn = makeEl('button', 'rx-btn', 'Download slip');
+  slipBtn.type = 'button';
+  slipBtn.addEventListener('click', () => downloadRxSlip(rx));
+  actions.appendChild(slipBtn);
+  card.appendChild(actions);
   return card;
 }
 
@@ -559,6 +633,9 @@ function renderDetails() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  const downloadDetailsBtn = document.getElementById('download-details-btn');
+  if (downloadDetailsBtn) downloadDetailsBtn.addEventListener('click', downloadMyDetails);
+
   renderDashboardStats();
   renderPrescriptions();
   renderSchedule();
