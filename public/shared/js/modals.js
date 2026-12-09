@@ -730,7 +730,7 @@
       { label: 'Prescription Date', value: rx.dateGiven && typeof formatLongDateShared === 'function' ? formatLongDateShared(rx.dateGiven) : (rx.dateGiven || '-') },
       { label: 'Prescribing Doctor', value: rx.doctorName || 'Attending Officer' },
       { label: 'Recorded By', value: rx.createdBy || 'Barangay Health Staff' },
-      { label: 'Linked Event', value: linkedEv ? `${linkedEv.title} (${linkedEv.date})` : 'Walk-in Consultation', full: true }
+      { label: 'Linked Event', value: linkedEv ? `${linkedEv.title} (${linkedEv.date})` : (rx.eventName || 'Not recorded'), full: true }
     ])));
 
     // 2. Medicines

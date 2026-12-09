@@ -618,20 +618,17 @@ function setupPatientSearchAutocomplete(searchInputId, hiddenInputId, clearBtnId
   });
 }
 
+// Fills Event suggestions if a suggestion list exists (the Event box is now a plain text box)
 function fillEventOptions() {
-  const select = document.getElementById('rx-event');
-  if (!select) return;
-  const previousValue = select.value;
-  select.length = 1;
-  EventService.getAll().forEach((ev) => {
+  const list = document.getElementById('rx-event-options');
+  if (!list) return;
+  list.innerHTML = '';
+  const addOption = (text) => {
     const opt = document.createElement('option');
-    opt.value = ev.id;
-    opt.textContent = `${ev.title} (${ev.date})`;
-    select.appendChild(opt);
-  });
-  if (previousValue && Array.from(select.options).some((o) => o.value === previousValue)) {
-    select.value = previousValue;
-  }
+    opt.value = text;
+    list.appendChild(opt);
+  };
+  EventService.getAll().slice().reverse().forEach((ev) => addOption(ev.title));
 }
 
 function renderPrescriptionsTable(searchQuery = '') {
@@ -1427,10 +1424,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
 
+            // Event is required: typed text, or a posted event picked from the suggestions
+      const eventName = document.getElementById('rx-event').value.trim();
+      if (!eventName) return showRxError('Please enter the event the resident attended.', document.getElementById('rx-event'));
+      const matchedEvent = EventService.getAll().find((ev) => ev.title.toLowerCase() === eventName.toLowerCase());
       const result = PrescriptionService.create(patientId, {
         dateGiven,
         doctorName,
-        eventId: document.getElementById('rx-event').value || null,
+        eventId: matchedEvent ? matchedEvent.id : null, eventName,
         photo: pendingRxPhoto ? pendingRxPhoto.dataUrl : null,
         photoMeta: pendingRxPhoto ? { name: pendingRxPhoto.name, size: pendingRxPhoto.size, type: pendingRxPhoto.type } : null,
         medicines
