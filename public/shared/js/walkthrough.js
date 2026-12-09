@@ -18,7 +18,7 @@
         view: 'dashboard',
         selector: '#sidebar .sidebar-nav',
         title: 'Navigation Menu',
-        text: 'Switch between Dashboard, Patients, Events, User Guide, and this Walkthrough anytime.',
+        text: 'Switch between Dashboard, Residents, Events, User Guide, and this Walkthrough anytime.',
         placement: 'right'
       },
       {
@@ -26,7 +26,7 @@
         selector: '#sidebar-toggle-btn',
         minWidth: 861,
         title: 'Collapse Sidebar',
-        text: 'Collapse the sidebar into a compact icon rail to free up more horizontal space for patient tables and the calendar.',
+        text: 'Collapse the sidebar into a compact icon rail to free up more horizontal space for resident tables and the calendar.',
         placement: 'right'
       },
       {
@@ -40,7 +40,7 @@
         view: 'dashboard',
         selector: '#view-dashboard .stat-grid',
         title: 'System Overview',
-        text: 'Live counts for Total Patients, Archived Patients, and Upcoming Events across Barangay 386.',
+        text: 'Live counts for Total Residents, Archived Residents, and Upcoming Events across Barangay 386.',
         placement: 'bottom'
       },
       {
@@ -53,14 +53,14 @@
       {
         view: 'patients',
         selector: '#add-patient-btn',
-        title: 'Register a Patient',
-        text: 'Click Add Patient to register a resident with their full name, address, username, and temporary password.',
+        title: 'Register a Resident',
+        text: 'Click Add Resident to register a resident with their full name, address, username, and temporary password.',
         placement: 'bottom'
       },
       {
         view: 'patients',
         selector: '#patients-view-tabs',
-        title: 'Patient Directory Filters',
+        title: 'Resident Directory Filters',
         text: 'Switch between All, Active, Deactivated, and Pending Requests resident views.',
         placement: 'bottom'
       },
@@ -75,7 +75,7 @@
         view: 'requests',
         selector: '#view-requests .section-card',
         title: 'Centralized Request Management',
-        text: 'Review Event Deletion, Patient Status, Staff Status, and Staff Edit requests from one queue.',
+        text: 'Review Event Deletion, Resident Status, Staff Status, and Staff Edit requests from one queue.',
         placement: 'top'
       },
       {
@@ -88,15 +88,15 @@
       {
         view: 'patients',
         selector: '#view-patients .table-toolbar',
-        title: 'Search Patients',
+        title: 'Search Residents',
         text: 'Filter residents immediately by name, username, home address, or age.',
         placement: 'bottom'
       },
       {
         view: 'patients',
         selector: '#view-patients .table-container',
-        title: 'Patient Records Table',
-        text: 'Click any row to open full patient details and credentials, or use the action buttons to edit or archive/restore access.',
+        title: 'Resident Records Table',
+        text: 'Click any row to open full resident details and credentials, or use the action buttons to edit or archive/restore access.',
         placement: 'top'
       },
       {
@@ -135,7 +135,7 @@
         view: 'dashboard',
         selector: '#sidebar .sidebar-nav',
         title: 'Staff Workspace',
-        text: 'Navigate between Dashboard, Patients, Prescriptions, Events, User Guide, and this Walkthrough.',
+        text: 'Navigate between Dashboard, Residents, Prescriptions, Events, User Guide, and this Walkthrough.',
         placement: 'right'
       },
       {
@@ -157,7 +157,7 @@
         view: 'dashboard',
         selector: '#view-dashboard .stat-grid',
         title: 'Daily Clinic Metrics',
-        text: 'Monitor Active Patients, Prescriptions Today, Archived Patients, and Upcoming Events at a glance.',
+        text: 'Monitor Active Residents, Prescriptions Today, Archived Residents, and Upcoming Events at a glance.',
         placement: 'bottom'
       },
       {
@@ -170,36 +170,36 @@
       {
         view: 'patients',
         selector: '#patients-view-tabs',
-        title: 'Active & Archived Patients',
+        title: 'Active & Archived Residents',
         text: 'Switch between active and archived resident accounts.',
         placement: 'bottom'
       },
       {
         view: 'patients',
         selector: '#view-patients .table-toolbar',
-        title: 'Search Patient Registry',
+        title: 'Search Resident Registry',
         text: 'Search residents by name, username, or Barangay 386 address.',
         placement: 'bottom'
       },
       {
         view: 'patients',
         selector: '#view-patients .table-container',
-        title: 'Inspect or Manage Patients',
-        text: 'Click any row to open a patient summary, edit their details, or activate/deactivate portal access.',
+        title: 'Inspect or Manage Residents',
+        text: 'Click any row to open a resident summary, edit their details, or activate/deactivate portal access.',
         placement: 'top'
       },
       {
         view: 'prescriptions',
         selector: '#prescription-form',
         title: 'Issue Prescriptions',
-        text: 'Search an active patient, set date and doctor, optionally link an event, and add up to 5 medicines with dosage details.',
+        text: 'Search an active resident, set date and doctor, optionally link an event, and add up to 5 medicines with dosage details.',
         placement: 'bottom'
       },
       {
         view: 'prescriptions',
         selector: '#view-prescriptions .table-toolbar',
         title: 'Search Prescription Logs',
-        text: 'Filter issued prescriptions by patient name, doctor, medicine, or date.',
+        text: 'Filter issued prescriptions by resident name, doctor, medicine, or date.',
         placement: 'bottom'
       },
       {

@@ -14,7 +14,7 @@
   ];
 
   const PATIENT_STATUS_REASONS = [
-    'Patient Relocation',
+    'Resident Relocation',
     'Extended Account Inactivity',
     'Resident Request',
     'Account Reactivation Verified',
@@ -36,7 +36,7 @@
     'Outdated Information',
     'Typographical Error',
     'Missing Information',
-    'Patient Information Correction',
+    'Resident Information Correction',
     'Other'
   ];
 
@@ -211,7 +211,7 @@
     const avatar = el('div', 'dv-avatar', typeof initials === 'function' ? initials(patient.name || patient.username) : '?');
     const ovText = el('div', 'dv-overview-text');
     ovText.appendChild(el('div', 'dv-overview-name', patient.name || patient.username));
-    ovText.appendChild(el('div', 'dv-overview-meta', `Patient ID: ${patient.patientCode || patient.id} · Username: @${patient.username}`));
+    ovText.appendChild(el('div', 'dv-overview-meta', `Resident ID: ${patient.patientCode || patient.id} · Username: @${patient.username}`));
     const badges = el('div', 'dv-badge-row');
     badges.appendChild(makeStatusBadge(patient.archived ? 'Deactivated' : 'Active'));
     if (pendingStatusReq) {
@@ -279,7 +279,7 @@
     // 4. Related Information (Prescriptions)
     const rxListNode = makeHistoryList(
       prescriptions,
-      'No prescription records logged for this patient.',
+      'No prescription records logged for this resident.',
       (rx) => {
         const item = el('div', 'dv-history-item');
         const main = el('div', 'dv-history-main');
@@ -331,7 +331,7 @@
     // 6. Activity History
     body.appendChild(makeDetailSection('Activity History', makeHistoryList(
       activities.slice(0, 10),
-      'No activity logged for this patient record yet.',
+      'No activity logged for this resident record yet.',
       (act) => {
         const item = el('div', 'dv-history-item');
         const main = el('div', 'dv-history-main');
@@ -345,7 +345,7 @@
     // 7. Approval History
     body.appendChild(makeDetailSection('Approval History', makeHistoryList(
       approvals,
-      'No status or edit approval requests submitted for this patient.',
+      'No status or edit approval requests submitted for this resident.',
       (req) => {
         const item = el('div', 'dv-history-item');
         const main = el('div', 'dv-history-main');
@@ -408,12 +408,12 @@
       }
 
       const willActivate = !!patient.archived;
-      const directStatusBtn = el('button', willActivate ? 'ghost-btn' : 'danger-btn', willActivate ? 'Activate Patient' : 'Deactivate Patient');
+      const directStatusBtn = el('button', willActivate ? 'ghost-btn' : 'danger-btn', willActivate ? 'Activate Resident' : 'Deactivate Resident');
       directStatusBtn.type = 'button';
       directStatusBtn.addEventListener('click', async () => {
         dialog.close();
         const ok = await confirmDialog({
-          title: willActivate ? 'Activate Patient Account?' : 'Deactivate Patient Account?',
+          title: willActivate ? 'Activate Resident Account?' : 'Deactivate Resident Account?',
           message: willActivate
             ? `${patient.name || patient.username} will be marked Active and able to log in again.`
             : `${patient.name || patient.username} will be marked Inactive and unable to log in. All medical and prescription history is preserved.`,
@@ -422,13 +422,13 @@
         });
         if (!ok) return;
         global.PatientService.setArchivedByAdmin(patient.id, !willActivate);
-        if (typeof showToast === 'function') showToast(willActivate ? 'Patient activated.' : 'Patient deactivated.');
+        if (typeof showToast === 'function') showToast(willActivate ? 'Resident activated.' : 'Resident deactivated.');
         if (typeof options.onUpdate === 'function') options.onUpdate();
       });
       footer.appendChild(directStatusBtn);
 
       if (typeof global.openPatientForm === 'function') {
-        const editBtn = el('button', 'primary-btn', 'Edit Patient');
+        const editBtn = el('button', 'primary-btn', 'Edit Resident');
         editBtn.type = 'button';
         editBtn.addEventListener('click', () => {
           dialog.close();
@@ -726,7 +726,7 @@
     // 1. Overview & Primary Info
     const linkedEv = (rx.eventId && global.EventService) ? global.EventService.getById(rx.eventId) : null;
     body.appendChild(makeDetailSection('Prescription Overview', makeKeyValueGrid([
-      { label: 'Patient Name', value: rx.patientName || rx.patientUsername || 'Resident' },
+      { label: 'Resident Name', value: rx.patientName || rx.patientUsername || 'Resident' },
       { label: 'Prescription Date', value: rx.dateGiven && typeof formatLongDateShared === 'function' ? formatLongDateShared(rx.dateGiven) : (rx.dateGiven || '-') },
       { label: 'Prescribing Doctor', value: rx.doctorName || 'Attending Officer' },
       { label: 'Recorded By', value: rx.createdBy || 'Barangay Health Staff' },
@@ -1029,7 +1029,7 @@
   function openPatientStatusRequestModal(patient, defaultAction, onSubmitted) {
     if (!patient) return;
     const { dialog, body, footer } = createModalDialog(
-      'Patient Account Status Request',
+      'Resident Account Status Request',
       'Status changes take effect only after Admin review and approval.',
       'kp-dialog--medium'
     );
@@ -1039,7 +1039,7 @@
     form.className = 'kp-modal-form';
 
     const banner = el('div', 'kp-summary-banner');
-    banner.appendChild(el('div', 'kp-summary-banner-label', 'Patient Account'));
+    banner.appendChild(el('div', 'kp-summary-banner-label', 'Resident Account'));
     banner.appendChild(el('div', 'kp-summary-banner-title', `${patient.name || patient.username} (${patient.patientCode || patient.id})`));
     banner.appendChild(el('div', 'kp-summary-banner-sub', `Current Status: ${patient.archived ? 'Deactivated' : 'Active'}`));
     form.appendChild(banner);
@@ -1150,7 +1150,7 @@
         return;
       }
       dialog.close('submitted');
-      if (typeof showToast === 'function') showToast('Patient account status request submitted.');
+      if (typeof showToast === 'function') showToast('Resident account status request submitted.');
       if (typeof onSubmitted === 'function') onSubmitted(res.request);
     });
 

@@ -392,7 +392,7 @@
     acceptPrivacy(id) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === id);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       patient.privacyAccepted = true;
       patient.privacyAcceptedAt = new Date().toISOString();
       writeStore('patients', patients);
@@ -428,9 +428,9 @@
 
       ActivityLogService.record({
         actor,
-        activity: 'Created Patient Record',
+        activity: 'Created Resident Record',
         activityType: 'create',
-        module: 'Patients',
+        module: 'Residents',
         description: `Registered resident account for ${patient.name} (@${patient.username}).`,
         updatedValue: `${patient.name} (@${patient.username})`,
         relatedRecordId: patient.id,
@@ -444,7 +444,7 @@
     updateProfile(id, { username, name, age, address, password }, actor, options = {}) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === id);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
 
       const prevSummary = `${patient.name} (@${patient.username}) · ${patient.address || 'No address'}`;
       const cleanUsername = (username || '').trim();
@@ -468,9 +468,9 @@
         const nextSummary = `${patient.name} (@${patient.username}) · ${patient.address || 'No address'}`;
         ActivityLogService.record({
           actor,
-          activity: 'Updated Patient Profile',
+          activity: 'Updated Resident Profile',
           activityType: 'update',
-          module: 'Patients',
+          module: 'Residents',
           description: `Updated profile information for ${patient.name}.`,
           previousValue: prevSummary,
           updatedValue: nextSummary,
@@ -486,7 +486,7 @@
     updateDetails(id, details, actor, options = {}) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === id);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
 
       const prevDetails = clone(patient.details || {});
       const { address, ...rest } = details;
@@ -504,9 +504,9 @@
       if (!options.silentLog) {
         ActivityLogService.record({
           actor,
-          activity: 'Updated Patient Medical Details',
+          activity: 'Updated Resident Medical Details',
           activityType: 'update',
-          module: 'Patients',
+          module: 'Residents',
           description: `Updated personal/medical details for ${patient.name || patient.username}.`,
           previousValue: prevDetails.contactNumber ? `Contact: ${prevDetails.contactNumber}` : null,
           updatedValue: patient.details.contactNumber ? `Contact: ${patient.details.contactNumber}` : null,
@@ -523,7 +523,7 @@
     _setArchivedDirect(id, archived) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === id);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       patient.archived = !!archived;
       patient.updatedAt = new Date().toISOString();
       writeStore('patients', patients);
@@ -534,7 +534,7 @@
     // Admin direct status toggle (no request workflow needed for Admin)
     setArchivedByAdmin(id, archived, actor) {
       const existing = this.getById(id);
-      if (!existing) return { ok: false, error: 'Patient not found.' };
+      if (!existing) return { ok: false, error: 'Resident not found.' };
       const prevStatus = existing.archived ? 'Inactive' : 'Active';
       const nextStatus = archived ? 'Inactive' : 'Active';
       const res = this._setArchivedDirect(id, archived);
@@ -542,10 +542,10 @@
 
       ActivityLogService.record({
         actor,
-        activity: archived ? 'Deactivated Patient Account' : 'Activated Patient Account',
+        activity: archived ? 'Deactivated Resident Account' : 'Activated Resident Account',
         activityType: 'status_change',
-        module: 'Patients',
-        description: `${archived ? 'Deactivated' : 'Activated'} patient account for ${existing.name || existing.username}.`,
+        module: 'Residents',
+        description: `${archived ? 'Deactivated' : 'Activated'} resident account for ${existing.name || existing.username}.`,
         previousValue: prevStatus,
         updatedValue: nextStatus,
         relatedRecordId: existing.id,
@@ -570,7 +570,7 @@
     requestPrescription(patientId, medicine, notes) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       patient.prescriptions.push({
         id: genId('rx'),
         medicine,
@@ -586,7 +586,7 @@
     addPrescription(patientId, medicine, notes) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       patient.prescriptions.push({
         id: genId('rx'),
         medicine,
@@ -606,7 +606,7 @@
     fulfillPrescription(patientId, prescriptionId) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       const rx = patient.prescriptions.find((r) => r.id === prescriptionId);
       if (!rx) return { ok: false, error: 'Prescription not found.' };
       rx.status = 'fulfilled';
@@ -618,7 +618,7 @@
     deletePrescription(patientId, prescriptionId) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       patient.prescriptions = patient.prescriptions.filter((r) => r.id !== prescriptionId);
       writeStore('patients', patients);
       return { ok: true };
@@ -627,7 +627,7 @@
     requestAppointment(patientId, date, time, reason) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       patient.schedule.push({
         id: genId('sch'),
         date,
@@ -642,7 +642,7 @@
     addAppointment(patientId, date, time, reason) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       patient.schedule.push({
         id: genId('sch'),
         date,
@@ -657,7 +657,7 @@
     confirmAppointment(patientId, scheduleId) {
       const patients = this.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       const appt = patient.schedule.find((s) => s.id === scheduleId);
       if (!appt) return { ok: false, error: 'Appointment not found.' };
       appt.status = 'confirmed';
@@ -716,7 +716,7 @@
     create(patientId, details, actor) {
       const patients = PatientService.getAll();
       const patient = patients.find((p) => p.id === patientId);
-      if (!patient) return { ok: false, error: 'Patient not found.' };
+      if (!patient) return { ok: false, error: 'Resident not found.' };
       if (!details.medicines || details.medicines.length === 0) {
         return { ok: false, error: 'Add at least one medicine.' };
       }
@@ -1069,7 +1069,7 @@
      ======================================================================== */
   const REQUEST_TYPE_LABELS = {
     event_deletion: 'Event Deletion',
-    patient_status: 'Patient Account Status',
+    patient_status: 'Resident Account Status',
     staff_status: 'Staff Account Status',
     edit_request: 'Edit Request'
   };
@@ -1183,22 +1183,22 @@
     submitPatientStatus({ patientId, requestedAction, reason, explanation = '', actor }) {
       const resolvedActor = actor || getCurrentActor();
       const patient = PatientService.getById(patientId);
-      if (!patient) return { ok: false, error: 'Patient record not found.' };
+      if (!patient) return { ok: false, error: 'Resident record not found.' };
       if (!requestedAction || !['activate', 'deactivate'].includes(requestedAction)) {
         return { ok: false, error: 'Please select Activate or Deactivate.' };
       }
       if (requestedAction === 'deactivate' && patient.archived) {
-        return { ok: false, error: 'This patient account is already deactivated.' };
+        return { ok: false, error: 'This resident account is already deactivated.' };
       }
       if (requestedAction === 'activate' && !patient.archived) {
-        return { ok: false, error: 'This patient account is already active.' };
+        return { ok: false, error: 'This resident account is already active.' };
       }
       if (!reason) return { ok: false, error: 'Please select a reason for this status change.' };
       if (reason === 'Other' && !explanation.trim()) {
         return { ok: false, error: 'Please provide an explanation when selecting Other.' };
       }
       if (this.hasPendingFor('patient_status', patientId)) {
-        return { ok: false, error: 'A status change request for this patient is already pending Admin review.' };
+        return { ok: false, error: 'A status change request for this resident is already pending Admin review.' };
       }
 
       const currentStatus = patient.archived ? 'Deactivated' : 'Active';
@@ -1238,10 +1238,10 @@
 
       ActivityLogService.record({
         actor: resolvedActor,
-        activity: `Requested Patient ${requestedAction === 'activate' ? 'Activation' : 'Deactivation'}`,
+        activity: `Requested Resident ${requestedAction === 'activate' ? 'Activation' : 'Deactivation'}`,
         activityType: 'request',
-        module: 'Patients',
-        description: `Submitted request to ${requestedAction} patient ${patient.name || patient.username}. Reason: ${reason}.`,
+        module: 'Residents',
+        description: `Submitted request to ${requestedAction} resident ${patient.name || patient.username}. Reason: ${reason}.`,
         previousValue: currentStatus,
         updatedValue: `Pending -> ${targetStatus}`,
         relatedRecordId: patient.id,
@@ -1251,7 +1251,7 @@
 
       NotificationService.notify({
         targetRole: 'admin',
-        title: 'New Patient Account Status Request',
+        title: 'New Resident Account Status Request',
         description: `${req.requestedByName} requested to ${requestedAction} ${patient.name || patient.username}.`,
         relatedRequestId: req.id,
         relatedView: 'requests',
@@ -1403,7 +1403,7 @@
         actor: resolvedActor,
         activity: `Submitted ${targetType === 'patient' ? 'Patient' : 'Event'} Edit Request`,
         activityType: 'request',
-        module: targetType === 'patient' ? 'Patients' : 'Events',
+        module: targetType === 'patient' ? 'Residents' : 'Events',
         description: `Requested edits to ${recordLabel} (${changedKeys.join(', ')}). Reason: ${reason}.`,
         previousValue: summarizeFields(originalData),
         updatedValue: summarizeFields(proposedData),
@@ -1516,9 +1516,9 @@
       const actionVerb = decision === 'approved' ? 'Approved' : 'Rejected';
       const modMap = {
         event_deletion: 'Events',
-        patient_status: 'Patients',
+        patient_status: 'Residents',
         staff_status: 'Staff',
-        edit_request: req.targetType === 'patient' ? 'Patients' : 'Events'
+        edit_request: req.targetType === 'patient' ? 'Residents' : 'Events'
       };
 
       ActivityLogService.record({
@@ -1539,7 +1539,7 @@
       if (req.requestedByRole === 'staff') {
         const titleMap = {
           event_deletion: `Event Deletion ${actionVerb}`,
-          patient_status: `Patient Status Request ${actionVerb}`,
+          patient_status: `Resident Status Request ${actionVerb}`,
           staff_status: `Account Status Request ${actionVerb}`,
           edit_request: `Edit Request ${actionVerb}`
         };
