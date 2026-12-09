@@ -150,7 +150,7 @@ function printRxPhoto(rx) {
   left.appendChild(makeEl('p', '', 'Barangay 386 Health Center'));
   left.appendChild(makeEl('p', '', 'Quiapo, Manila'));
   const right = makeEl('div');
-  right.appendChild(makeEl('p', '', `Patient: ${patientName}`));
+  right.appendChild(makeEl('p', '', `Resident: ${patientName}`));
   right.appendChild(makeEl('p', '', `Date given: ${formatRxDate(rx.dateGiven)}`));
   head.append(left, right);
 
