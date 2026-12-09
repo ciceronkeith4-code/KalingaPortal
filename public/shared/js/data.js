@@ -726,6 +726,7 @@
         dateGiven: details.dateGiven,
         doctorName: details.doctorName,
         eventId: details.eventId || null,
+        eventName: details.eventName || '',
         photo: details.photo || null,
         photoMeta: details.photoMeta || null,
         medicines: details.medicines,

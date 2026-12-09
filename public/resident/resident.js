@@ -221,7 +221,7 @@ function buildRxCard(rx, isLatest) {
   if (isLatest) top.appendChild(makeEl('span', 'rx-latest-tag', 'Latest'));
   header.appendChild(top);
   header.appendChild(makeEl('p', 'rx-card-meta', `Prescribed by ${rx.doctorName}`));
-  const eventName = getEventName(rx.eventId);
+  const eventName = rx.eventName || getEventName(rx.eventId);
   if (eventName) header.appendChild(makeEl('p', 'rx-card-meta', `From event: ${eventName}`));
   card.appendChild(header);
 
