@@ -452,7 +452,7 @@
     <section class="view" id="view-prescriptions" hidden data-protected-staff="true">
       <div class="section-card">
         <h2>Prescriptions</h2>
-        <p class="section-sub">Issue prescriptions for active residents and optionally attach a prescription image preview.</p>
+        <p class="section-sub">Issue prescriptions for active residents with a photo of the signed prescription from the doctor.</p>
 
         <form id="prescription-form" class="record-form">
           <div class="form-grid">
@@ -482,7 +482,7 @@
 
           <!-- PHASE 5: Prescription Image / Upload Prescription -->
           <fieldset class="rx-meds-fieldset rx-upload-fieldset">
-            <legend>Prescription Image / Upload Prescription</legend>
+            <legend>Signed Prescription Photo <span class="req">*</span></legend>
             <div id="rx-dropzone" class="rx-dropzone" tabindex="0" role="button" aria-label="Upload prescription image">
               <input type="file" id="rx-photo-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
               <div id="rx-dropzone-empty" class="rx-dropzone-empty">

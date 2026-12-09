@@ -556,7 +556,7 @@ function renderNotificationsPanel() {
 }
 
 function printPrescriptionSlip(rx) {
-  const printWindow = window.open('', '_blank', 'width=650,height=600');
+  const printWindow = window.open('', '_blank', 'width=700,height=800');
   if (!printWindow) {
     showToast('Please allow popups to print prescription slips.');
     return;
@@ -564,65 +564,86 @@ function printPrescriptionSlip(rx) {
   const dateStr = rx.dateGiven
     ? formatLongDateShared(rx.dateGiven)
     : new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
-  const safePatient = escapeHtml(rx.patientName || rx.patientUsername || 'Resident');
-  const safeDoctor = escapeHtml(rx.doctorName || 'Attending Health Staff / Officer');
+  const printedOn = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  const safeResident = escapeHtml(rx.patientName || rx.patientUsername || 'Resident');
+  const safeDoctor = escapeHtml(rx.doctorName || 'Not recorded');
 
+  // Event: the saved name, or (for older prescriptions) the linked event's title
+  let eventText = rx.eventName || '';
+  if (!eventText && rx.eventId && typeof EventService !== 'undefined') {
+    const ev = EventService.getById(rx.eventId);
+    if (ev) eventText = ev.title;
+  }
+  const safeEvent = escapeHtml(eventText || 'Not recorded');
+  const safeRef = escapeHtml(rx.rxCode || rx.id || '');
+
+  // Medicines typed into the portal
   let rxContentHtml = '';
   if (Array.isArray(rx.medicines) && rx.medicines.length > 0) {
-    const items = rx.medicines.map((m, idx) => {
-      const medName = escapeHtml(m.name);
-      const medRegimen = escapeHtml(`${m.dose} ${m.unit} · ${m.timesPerDay}x a day · ${m.days} day${m.days === 1 ? '' : 's'}`);
-      const medNote = m.note ? `<div class="notes">Note: ${escapeHtml(m.note)}</div>` : '';
-      return `<div class="med-item"><div class="medicine">${idx + 1}. ${medName}</div><div class="notes">${medRegimen}</div>${medNote}</div>`;
+    rxContentHtml = rx.medicines.map((m, idx) => {
+      const parts = [`${m.dose} ${m.unit}`, `${m.timesPerDay}x a day`, `${m.days} day${m.days === 1 ? '' : 's'}`];
+      if (m.note) parts.push(m.note);
+      return `<div class="med-item"><div class="medicine">${idx + 1}. ${escapeHtml(m.name)}</div><div class="notes">${escapeHtml(parts.join(' · '))}</div></div>`;
     }).join('');
-    rxContentHtml = items;
   } else {
-    rxContentHtml = `
-      <div class="medicine">${escapeHtml(rx.medicine || 'Prescription')}</div>
-      <div class="notes"><strong>Instructions:</strong> ${escapeHtml(rx.notes || 'Take as directed by health officer.')}</div>
-    `;
+    rxContentHtml = `<div class="medicine">${escapeHtml(rx.medicine || 'Prescription')}</div>
+      <div class="notes">${escapeHtml(rx.notes || 'Take as directed by health officer.')}</div>`;
   }
+
+  // Uploaded photo of the doctor's signed prescription (the signature is on the paper)
+  const safePhoto = typeof rx.photo === 'string' && /^(data:image\/|\/|https?:)/.test(rx.photo) ? escapeHtml(rx.photo) : '';
+  const photoHtml = safePhoto
+    ? `<img class="rx-photo" src="${safePhoto}" alt="Signed prescription from ${safeDoctor}">`
+    : '<p class="no-photo">No signed prescription photo on file.</p>';
 
   printWindow.document.write(`
     <!DOCTYPE html>
     <html>
     <head>
-      <title>Prescription Slip - ${safePatient}</title>
+      <title>Prescription - ${safeResident}</title>
       <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #111827; }
-        .header { text-align: center; border-bottom: 2px solid #1B2A80; padding-bottom: 12px; margin-bottom: 24px; }
-        .header h1 { margin: 0; color: #1B2A80; font-size: 20px; text-transform: uppercase; }
+        @page { margin: 15mm; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 10px 24px; color: #111827; }
+        .header { text-align: center; border-bottom: 2px solid #1B2A80; padding-bottom: 12px; margin-bottom: 18px; }
+        .header h1 { margin: 0; color: #1B2A80; font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; }
         .header p { margin: 4px 0 0; color: #4B5563; font-size: 13px; font-weight: 600; }
-        .info-row { display: flex; justify-content: space-between; margin-bottom: 16px; font-size: 14px; gap: 16px; }
-        .rx-box { border: 1.5px solid #D1D5DB; border-radius: 8px; padding: 20px; background: #F9FAFB; margin-bottom: 24px; }
-        .rx-symbol { font-size: 32px; font-weight: bold; font-family: serif; color: #1B2A80; line-height: 1; margin-bottom: 10px; }
+        .info { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; margin-bottom: 16px; font-size: 14px; }
+        .info span { color: #4B5563; }
+        .rx-box { border: 1.5px solid #D1D5DB; border-radius: 8px; padding: 16px 20px; background: #F9FAFB; }
+        .rx-symbol { font-size: 30px; font-weight: bold; font-family: serif; color: #1B2A80; line-height: 1; margin-bottom: 8px; }
         .med-item { padding: 8px 0; border-bottom: 1px solid #E5E7EB; }
         .med-item:last-child { border-bottom: none; }
-        .medicine { font-size: 17px; font-weight: bold; color: #000; margin-bottom: 4px; }
+        .medicine { font-size: 16px; font-weight: bold; color: #000; margin-bottom: 3px; }
         .notes { font-size: 14px; color: #374151; line-height: 1.5; }
-        .footer { margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; }
-        .sig-line { border-top: 1px solid #9CA3AF; width: 220px; text-align: center; padding-top: 6px; }
-        @media print { button { display: none; } }
+        .photo-title { margin: 20px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; color: #1B2A80; text-transform: uppercase; }
+        .rx-photo { display: block; max-width: 100%; max-height: 120mm; margin: 0 auto; border: 1px solid #D1D5DB; border-radius: 4px; }
+        .no-photo { font-style: italic; color: #6B7280; font-size: 13px; }
+        .footer { display: flex; justify-content: space-between; border-top: 1px solid #9CA3AF; margin-top: 20px; padding-top: 6px; font-size: 11px; color: #4B5563; }
+        .rx-box, .rx-photo { break-inside: avoid; }
       </style>
     </head>
     <body>
       <div class="header">
         <h1>Barangay 386 Health Center</h1>
-        <p>Metro Manila · Dispensary & Medical Care Services</p>
+        <p>Quiapo, Manila · LINKod Portal</p>
       </div>
-      <div class="info-row">
-        <div><strong>Resident:</strong> ${safePatient}</div>
-        <div><strong>Date:</strong> ${escapeHtml(dateStr)}</div>
+      <div class="info">
+        <div><span>Resident:</span> ${safeResident}</div>
+        <div><span>Date given:</span> ${escapeHtml(dateStr)}</div>
+        <div><span>Doctor:</span> ${safeDoctor}</div>
+        <div><span>Event:</span> ${safeEvent}</div>
       </div>
       <div class="rx-box">
         <div class="rx-symbol">&#8478;</div>
         ${rxContentHtml}
       </div>
+      <p class="photo-title">Signed prescription from the doctor</p>
+      ${photoHtml}
       <div class="footer">
-        <div>Official Barangay 386 Medical Record Slip</div>
-        <div class="sig-line">${safeDoctor}</div>
+        <span>Printed from LINKod on ${escapeHtml(printedOn)}</span>
+        <span>${safeRef ? 'Ref no. ' + safeRef : ''}</span>
       </div>
-      <script>window.onload = function() { window.print(); };</script>
+      <script>window.onload = function () { window.print(); };<\/script>
     </body>
     </html>
   `);

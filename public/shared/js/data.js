@@ -720,6 +720,9 @@
       if (!details.medicines || details.medicines.length === 0) {
         return { ok: false, error: 'Add at least one medicine.' };
       }
+      if (!details.photo) {
+        return { ok: false, error: 'A photo of the signed prescription is required.' };
+      }
       const rx = {
         id: genId('rx'),
         rxCode: `RX-${Date.now().toString(36).toUpperCase().slice(-5)}`,
