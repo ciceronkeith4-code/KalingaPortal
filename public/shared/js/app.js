@@ -3,13 +3,13 @@ const SESSION_KEY = 'kalinga_session';
 const ROLE_LABELS = {
   admin: 'Admin',
   staff: 'Staff',
-  resident: 'Patient/Resident'
+  resident: 'Resident'
 };
 
 const ROLE_BADGES = {
   admin: 'ADMIN',
   staff: 'STAFF',
-  resident: 'PATIENT/RESIDENT'
+  resident: 'RESIDENT'
 };
 
 function getSession() {
@@ -328,7 +328,7 @@ function showAppointmentDetailsModal(appt, userRole, onUpdate) {
 
   const infoItems = [
     {
-      label: 'Patient',
+      label: 'Resident',
       val: appt.patientName || appt.patientUsername || 'Unknown',
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
     },
@@ -611,7 +611,7 @@ function printPrescriptionSlip(rx) {
         <p>Metro Manila · Dispensary & Medical Care Services</p>
       </div>
       <div class="info-row">
-        <div><strong>Patient:</strong> ${safePatient}</div>
+        <div><strong>Resident:</strong> ${safePatient}</div>
         <div><strong>Date:</strong> ${escapeHtml(dateStr)}</div>
       </div>
       <div class="rx-box">
