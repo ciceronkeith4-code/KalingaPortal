@@ -311,16 +311,29 @@ function buildRxCard(rx, isLatest) {
   });
   card.appendChild(medList);
 
-  const actions = makeEl('div', 'rx-card-actions');
-  // Photo buttons only when this prescription has a photo
+  // Preview of the uploaded signed prescription, right on the card (tap to enlarge)
   if (rx.photo) {
-    const viewBtn = makeEl('button', 'rx-btn', 'View photo');
-    viewBtn.type = 'button';
-    viewBtn.addEventListener('click', () => openRxPhoto(rx));
+    card.appendChild(makeEl('p', 'rx-preview-label', 'Your signed prescription from the doctor'));
+    const preview = makeEl('button', 'rx-preview');
+    preview.type = 'button';
+    preview.setAttribute('aria-label', 'Open the signed prescription in a larger view');
+    const img = makeEl('img', 'rx-preview-img');
+    img.src = rx.photo;
+    img.alt = `Signed prescription from ${rx.doctorName}`;
+    img.loading = 'lazy';
+    preview.append(img, makeEl('span', 'rx-preview-hint', 'Tap to enlarge'));
+    preview.addEventListener('click', () => openRxPhoto(rx));
+    card.appendChild(preview);
+  } else {
+    card.appendChild(makeEl('p', 'rx-preview-missing', 'No signed prescription photo on file.'));
+  }
+
+  const actions = makeEl('div', 'rx-card-actions');
+  if (rx.photo) {
     const printBtn = makeEl('button', 'rx-btn', 'Print photo');
     printBtn.type = 'button';
     printBtn.addEventListener('click', () => printRxPhoto(rx));
-    actions.append(viewBtn, printBtn);
+    actions.appendChild(printBtn);
   }
   // Download slip: the full prescription slip (portal prescription + signed photo)
   const slipBtn = makeEl('button', 'rx-btn', 'Download slip');
